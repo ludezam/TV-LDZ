@@ -1,3 +1,7 @@
+## 2.2.22
+- Reduz o tamanho do APK convertendo fundos, ícones e artes dos cards para WebP qualidade 90, mantendo as dimensões.
+- Mantém os originais preservados localmente durante a avaliação visual.
+
 ## 2.2.21
 - Fix catalog refresh order so new Wikimedia filters can clear an old download cooldown.
 - Refine photo-only searches and metadata/color checks for text and monochrome results.

@@ -16,7 +16,7 @@ O código está em [`demo.html`](demo.html) e reutiliza as imagens e a fonte de 
 
 ## Capturas de tela
 
-Capturas reais da versão **2.2.21**, feitas em 28/11/2026 em uma TV TCL com Android TV. Para explorar os menus mais recentes, abra a demonstração acima.
+Capturas reais da versão **2.2.22**, feitas em 29/11/2026 em uma TV TCL com Android TV. Para explorar os menus mais recentes, abra a demonstração acima.
 
 <table>
   <tr>
@@ -45,7 +45,7 @@ Em **Alternar paisagens**, o app busca fotografias de paisagens e do espaço no 
 
 ## Baixar
 
-- **Versão publicada: 2.2.21.** Baixe o APK nos [Releases](https://github.com/ludezam/TV-LDZ/releases/latest). O Controle LDZ, Quadro LDZ e Tempo LDZ continuam como aplicativos separados e também podem ser obtidos pela categoria **Outros Apps** nos Ajustes.
+- **Versão publicada: 2.2.22.** Baixe o APK nos [Releases](https://github.com/ludezam/TV-LDZ/releases/latest). O Controle LDZ, Quadro LDZ e Tempo LDZ continuam como aplicativos separados e também podem ser obtidos pela categoria **Outros Apps** nos Ajustes.
 - **Tempo LDZ:** [projeto, código e releases](https://github.com/ludezam/tempoLDZ), distribuído separadamente.
 - **Quadro LDZ:** [projeto, instruções e releases](https://github.com/ludezam/Quadro-LDZ), distribuído separadamente.
 
@@ -59,7 +59,7 @@ O TV LDZ e os cards de Outros Apps consultam arquivos JSON públicos em `raw.git
 
 A partir da versão 2.2.12, as consultas usam `update.json`.
 
-## Versão 2.2.21
+## Versão 2.2.22
 
 - Melhora a seleção de fotografias para o fundo rotativo do Wikimedia Commons e a renovação do catálogo após pausas nas consultas.
 - Usa uma paisagem embutida até que a foto online esteja pronta.

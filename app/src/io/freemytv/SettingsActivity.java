@@ -9,6 +9,7 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.media.AudioManager;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
@@ -161,7 +162,8 @@ public class SettingsActivity extends Activity {
 
     static final class SettingsView extends View implements Choreographer.FrameCallback {
         private static final int MAIN = 0, HOME_CHOICE = 1, HOME_SETTINGS = 2, REMOTE_KEYS = 3, PICKER = 4, SHELF_EDIT = 5,
-                POWER = 6, PICKS = 8, PICK_FROM = 9, WATCH_APPS = 10, THUMB_PICKER = 11, MAIN_INFO = 12;
+                POWER = 6, PICKS = 8, PICK_FROM = 9, WATCH_APPS = 10, THUMB_PICKER = 11, MAIN_INFO = 12,
+                PHOTO_PICKER = 13;
         private static final float LIST_ROW_H = 68, LIST_ROW_GAP = 6;
         private static final int PICK_VISIBLE = 9;
         private static final float LIST_X = 1000, LIST_R = 1824, LIST_TOP = 186, ROW_GAP = 8, CHOICE_H = 104;
@@ -225,6 +227,10 @@ public class SettingsActivity extends Activity {
         private boolean settingsCategoriesFocused = true;
         private boolean thumbnailForSaver;
         private Bitmap[] wallpaperThumbs;
+        private List<java.io.File> photoFiles = Collections.emptyList();
+        private final Bitmap[] photoThumbs = new Bitmap[9];
+        private int photoThumbStart = -1, photoScroll, photoReturnFocus;
+        private boolean photoPickerForSaver;
         private Paint thumbPaint, thumbShade;
         private boolean running, okDown, backDown, wasBusy;
         private StaticLayout errorLayout;   // the last error, wrapped (rebuilt only when it changes)
@@ -372,10 +378,15 @@ public class SettingsActivity extends Activity {
                     return at >= labels.length ? "" : values[at].equals("›") ? labels[at] : labels[at] + ", " + values[at];   // "›" is only drawn
                 }
                 case THUMB_PICKER: {
-                    String[] choices = thumbnailForSaver
-                            ? new String[] {"Sunset landscape", "Green forest mountains", "Snowy mountains", "Beach", "Weather and time", "Use home background", "Rotate landscapes"}
-                            : new String[] {"Sunset landscape", "Green forest mountains", "Snowy mountains", "Beach", "Weather and time"};
-                    return Ui.tr(choices[row]) + (row == focus ? Ui.tr(", selected") : "");
+                    String[] choices = thumbnailLabels(thumbnailForSaver);
+                    String label = Ui.tr(choices[row]);
+                    if ("rotate".equals(thumbnailModes(thumbnailForSaver)[row])) label += " · " + rotationIntervalLabel(Prefs.wallpaperRotationMinutes());
+                    return label + (row == focus ? Ui.tr(", selected") : "");
+                }
+                case PHOTO_PICKER: {
+                    int at = photoScroll + row;
+                    return at < photoFiles.size() ? Ui.trf("Photo {n}", "n", at + 1)
+                            + (photoFiles.get(at).getName().equals(Prefs.selectedPhoto()) ? Ui.tr(", selected") : "") : "";
                 }
                 case PICKER: {
                     int at = pickScroll + row;
@@ -422,6 +433,12 @@ public class SettingsActivity extends Activity {
                 return focusBox;
             } else if (screen == MAIN_INFO) {
                 focusBox.set(LIST_X * k, 944 * k, LIST_R * k, 1000 * k);
+                return focusBox;
+            } else if (screen == THUMB_PICKER || screen == PHOTO_PICKER) {
+                float cardW = 258 * k, cardH = 180 * k, gapX = 22 * k, gapY = 26 * k;
+                float x = LIST_X * k + 20 * k + (row % 3) * (cardW + gapX);
+                float y = LIST_TOP * k + 8 * k + (row / 3) * (cardH + gapY);
+                focusBox.set(x, y, x + cardW, y + cardH);
                 return focusBox;
             } else if (screen == HOME_SETTINGS) {
                 if (settingsCategoriesFocused) {
@@ -750,7 +767,8 @@ public class SettingsActivity extends Activity {
                 case HOME_CHOICE: return 3;
                 case HOME_SETTINGS: return settingsCategoriesFocused ? settingCategoryLabels().length : settingsCategory == OTHER_APPS ? 3
                         : Math.min(PICK_VISIBLE, Math.max(0, settingsRows(settingsCategory).length - pickScroll));
-                case THUMB_PICKER: return thumbnailForSaver ? 7 : 5;
+                case THUMB_PICKER: return thumbnailModes(thumbnailForSaver).length;
+                case PHOTO_PICKER: return Math.min(9, Math.max(0, photoFiles.size() - photoScroll));
                 case PICKER: return Math.min(PICK_VISIBLE, pickLabels.size());
                 case SHELF_EDIT: return Math.min(PICK_VISIBLE, shelfRows.size());
                 case POWER: return powerRows().length;
@@ -797,6 +815,7 @@ public class SettingsActivity extends Activity {
 
             if (screen == MAIN) drawMain(c, seconds); else if (screen == MAIN_INFO) drawMainInfo(c); else if (screen == HOME_CHOICE) drawChoice(c); else if (screen == PICKER) drawPicker(c); else if (screen == SHELF_EDIT) drawShelfEditor(c);
             else if (screen == THUMB_PICKER) drawThumbnailPicker(c);
+            else if (screen == PHOTO_PICKER) drawPhotoPicker(c);
             else if (screen == HOME_SETTINGS) drawHomeSettingsSidebar(c);
             else if (screen == PICK_FROM) drawServices(c);
             else if (screen == WATCH_APPS) drawWatchApps(c);
@@ -908,7 +927,7 @@ public class SettingsActivity extends Activity {
             if (!companionIconsLoaded) {
                 companionIconsLoaded = true;
                 for (int i = 0; i < companionIcons.length; i++) {
-                    String path = "companion/" + CompanionApps.APPS[i].art + ".png";
+                    String path = "companion/" + CompanionApps.APPS[i].art + ".webp";
                     try {
                         android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
                         options.inJustDecodeBounds = true;
@@ -1210,6 +1229,10 @@ public class SettingsActivity extends Activity {
                         focus = Math.max(0, focus - 1); settingsCategory = focus; pickScroll = 0; whyRows = null;
                     } else if (down && screen == HOME_SETTINGS && homeSettingRow() == TOP_ROW) commitWatch();
                     if (down && screen == MAIN) moveMainGrid(0, -1);
+                    else if (down && screen == PHOTO_PICKER) {
+                        if (focus >= 3) focus -= 3;
+                        else if (photoScroll >= 3) { photoScroll -= 3; loadPhotoThumbnails(); }
+                    }
                     else if (down && screen == THUMB_PICKER) focus = Math.max(0, focus - 3);
                     else if (down && screen == HOME_SETTINGS && settingsCategoriesFocused) { /* handled above */ }
                     else if (down && focus > 0) focus--;
@@ -1222,6 +1245,15 @@ public class SettingsActivity extends Activity {
                         focus = Math.min(rowCount() - 1, focus + 1); settingsCategory = focus; pickScroll = 0; whyRows = null;
                     } else if (down && screen == HOME_SETTINGS && homeSettingRow() == TOP_ROW) commitWatch();
                     if (down && screen == MAIN) moveMainGrid(0, 1);
+                    else if (down && screen == PHOTO_PICKER) {
+                        int count = rowCount();
+                        if (focus + 3 < count) focus += 3;
+                        else if (photoScroll + count < photoFiles.size()) {
+                            photoScroll += 3;
+                            loadPhotoThumbnails();
+                            focus = Math.min(focus, rowCount() - 1);
+                        }
+                    }
                     else if (down && screen == THUMB_PICKER) focus = Math.min(rowCount() - 1, focus + 3);
                     else if (down && screen == HOME_SETTINGS && settingsCategoriesFocused) { /* handled above */ }
                     else if (down && focus < rowCount() - 1) focus++;
@@ -1244,6 +1276,9 @@ public class SettingsActivity extends Activity {
                             if (homeSettingRow() == TOP_ROW) commitWatch();
                             settingsCategoriesFocused = true; focus = settingsCategory; pickScroll = 0; whyRows = null;
                         } else if (!settingsCategoriesFocused) adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    } else if (down && screen == PHOTO_PICKER) {
+                        if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT && focus % 3 > 0) focus--;
+                        else if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && focus % 3 < 2 && focus + 1 < rowCount()) focus++;
                     } else if (down && (screen == REMOTE_KEYS || screen == POWER || screen == PICKS || screen == PICK_FROM || screen == THUMB_PICKER)) {
                         adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
                     }
@@ -1269,7 +1304,16 @@ public class SettingsActivity extends Activity {
                         if (e.getRepeatCount() == 0) backDown = true;
                     } else {
                         if (backDown && !e.isCanceled()) {
-                            if (screen == THUMB_PICKER) {
+                            if (screen == PHOTO_PICKER) {
+                                screen = THUMB_PICKER;
+                                focus = photoReturnFocus;
+                                photoFiles = Collections.emptyList();
+                                clearPhotoThumbnails();
+                                backDown = false;
+                                invalidate();
+                                spoken.focusMoved();
+                                return true;
+                            } else if (screen == THUMB_PICKER) {
                                 screen = HOME_SETTINGS;
                                 focusSettingRow(thumbnailForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
                                 backDown = false;
@@ -1346,7 +1390,9 @@ public class SettingsActivity extends Activity {
         private static final int PHOTOS_ROW = 3 + CUSTOM_ROW_SHIFT, SOUNDS_ROW = 4 + CUSTOM_ROW_SHIFT,
                 TOP_ROW = 5 + CUSTOM_ROW_SHIFT, PICKS_ROW = 6 + CUSTOM_ROW_SHIFT, WATCH_ROW = 7 + CUSTOM_ROW_SHIFT,
                 SAVER_ROW = 8 + CUSTOM_ROW_SHIFT, WEATHER_ROW = 9 + CUSTOM_ROW_SHIFT, CITY_ROW = 10 + CUSTOM_ROW_SHIFT,
-                FORECAST_ROW = 11 + CUSTOM_ROW_SHIFT, PLAYING_ROW = 12 + CUSTOM_ROW_SHIFT;
+                FORECAST_ROW = 11 + CUSTOM_ROW_SHIFT, PLAYING_ROW = 12 + CUSTOM_ROW_SHIFT,
+                ROTATION_INTERVAL_ROW = Config.CUSTOM_SKIN ? 13 + CUSTOM_ROW_SHIFT : -1;
+        private static final int[] ROTATION_INTERVALS = {5, 30, 60, 240};
         private String[] settingLabels() {
             if (settingLabelCache != null) return settingLabelCache;
             List<String> l = new ArrayList<>();
@@ -1366,6 +1412,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("City"));
             l.add(Ui.tr("Forecast"));
             l.add(Ui.tr("Now Playing widget"));
+            if (Config.CUSTOM_SKIN) l.add(Ui.tr("Rotate landscapes"));
             l.add(Ui.tr("GitHub updates"));
             settingLabelCache = l.toArray(new String[0]);
             return settingLabelCache;
@@ -1423,13 +1470,15 @@ public class SettingsActivity extends Activity {
             if (row >= actionHomeRow() && row <= actionRemoteRow()) return 0;
             if (row == SOUNDS_ROW || row == actionVolumeRow() || row == actionSoundSettingsRow()) return 2;
             if (row == 0) return 4; // Language follows Updates in System.
-            if (row == 1 || row == 2 || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW || row == SAVER_BACKGROUND_ROW)) return 1;
+            if (row == 1 || row == 2 || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW
+                    || row == SAVER_BACKGROUND_ROW || row == ROTATION_INTERVAL_ROW)) return 1;
             if (row == WEATHER_ROW || row == CITY_ROW || row == FORECAST_ROW || row == PLAYING_ROW) return 3;
             return 4;
         }
 
         /** Rows removed from this personalized menu; their old preferences remain stored but are inactive. */
         private boolean settingRowVisible(int row) {
+            if (row == ROTATION_INTERVAL_ROW) return "rotate".equals(Prefs.wallpaperMode());
             return row != PHOTOS_ROW && row != TOP_ROW && row != PICKS_ROW && row != WATCH_ROW
                     && row != SAVER_ROW && row != PLAYING_ROW;
         }
@@ -1448,7 +1497,7 @@ public class SettingsActivity extends Activity {
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 1) {
                         grouped.clear();
-                        int[] order = {WALLPAPER_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 1, 2};
+                        int[] order = {WALLPAPER_ROW, ROTATION_INTERVAL_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 1, 2};
                         for (int row : order) if (row >= 0 && row < settingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 2) {
                         grouped.clear();
@@ -1526,8 +1575,10 @@ public class SettingsActivity extends Activity {
                 String mode = Prefs.wallpaperMode();
                 v[WALLPAPER_ROW] = Prefs.fastMode() ? Ui.tr("Black (Fast mode)") : Ui.tr("forest".equals(mode) ? "Green forest mountains"
                         : "snow".equals(mode) ? "Snowy mountains" : "beach".equals(mode) ? "Beach"
-                        : "weather".equals(mode) ? "Weather and time" : "Sunset landscape");
+                        : "weather".equals(mode) ? "Weather and time" : "photos".equals(mode) ? Ui.trf("Photos · {n}", "n", Photos.files(getContext()).size())
+                        : "rotate".equals(mode) ? "Rotate landscapes" : "Sunset landscape");
                 v[WALLPAPER_BLUR_ROW] = Ui.tr(Prefs.fastMode() ? "Off (Fast mode)" : Prefs.wallpaperBlurred() ? "Blurred" : "Sharp");
+                v[ROTATION_INTERVAL_ROW] = rotationIntervalLabel(Prefs.wallpaperRotationMinutes());
                 String saver = Prefs.saverBackground();
                 v[SAVER_BACKGROUND_ROW] = Ui.tr("rotate".equals(saver) ? "Rotate landscapes"
                         : "photos".equals(saver) ? "Photos"
@@ -1554,6 +1605,10 @@ public class SettingsActivity extends Activity {
             v[PLAYING_ROW] = onOff(Prefs.nowPlaying());
             v[v.length - 1] = updatesValue();
             return v;
+        }
+
+        private static String rotationIntervalLabel(int minutes) {
+            return minutes < 60 ? minutes + " min" : (minutes / 60) + " h";
         }
 
         /** "auto", then English and every language with a catalogue. */
@@ -1593,7 +1648,8 @@ public class SettingsActivity extends Activity {
         /** Why row `i` can't be used here, for the person to read; null where it works. */
         private String unavailable(int i) {
             if (screen == HOME_SETTINGS && !settingsCategoriesFocused && Prefs.fastMode()
-                    && (homeSettingRowAt(i) == WALLPAPER_ROW || homeSettingRowAt(i) == WALLPAPER_BLUR_ROW)) {
+                    && (homeSettingRowAt(i) == WALLPAPER_ROW || homeSettingRowAt(i) == WALLPAPER_BLUR_ROW
+                    || homeSettingRowAt(i) == ROTATION_INTERVAL_ROW)) {
                 return Ui.tr("Fast uses a black background. Switch to TV LDZ to change the home wallpaper.");
             }
             int n = rowCount();
@@ -1850,6 +1906,12 @@ public class SettingsActivity extends Activity {
                     int at = java.util.Arrays.asList(THEMES).indexOf(Prefs.theme());
                     Prefs.setTheme(THEMES[(at + dir + THEMES.length) % THEMES.length]);
                     SleepOverlay.update(getContext());   // the pill's glass follows
+                    break;
+                }
+                case ROTATION_INTERVAL_ROW: {
+                    int at = java.util.Arrays.binarySearch(ROTATION_INTERVALS, Prefs.wallpaperRotationMinutes());
+                    if (at < 0) at = ROTATION_INTERVALS.length - 1;
+                    Prefs.setWallpaperRotationMinutes(ROTATION_INTERVALS[(at + dir + ROTATION_INTERVALS.length) % ROTATION_INTERVALS.length]);
                     break;
                 }
                 case PHOTOS_ROW:
@@ -2406,6 +2468,7 @@ public class SettingsActivity extends Activity {
                 return;
             }
             else if (screen == THUMB_PICKER) { selectThumbnail(); }
+            else if (screen == PHOTO_PICKER) { selectPhoto(); }
             else if (screen == HOME_CHOICE) {
                 boolean wantFree = focus != 2;
                 boolean fast = focus == 1;
@@ -2571,7 +2634,18 @@ public class SettingsActivity extends Activity {
             }
         }
 
-        private static final String[] THUMB_MODES = {"sunset", "forest", "snow", "beach", "weather", "selected", "rotate"};
+        private static String[] thumbnailModes(boolean saver) {
+            return saver
+                    ? new String[] {"sunset", "forest", "snow", "beach", "weather", "selected", "rotate", "photos"}
+                    : new String[] {"sunset", "forest", "snow", "beach", "weather", "photos", "rotate"};
+        }
+
+        private static String[] thumbnailLabels(boolean saver) {
+            return saver
+                    ? new String[] {"Sunset landscape", "Green forest mountains", "Snowy mountains", "Beach", "Weather and time", "Use home background", "Rotate landscapes", "Photos"}
+                    : new String[] {"Sunset landscape", "Green forest mountains", "Snowy mountains", "Beach", "Weather and time", "Photos", "Rotate landscapes"};
+        }
+
         private void openThumbnailPicker(boolean saver) {
             thumbnailForSaver = saver;
             screen = THUMB_PICKER;
@@ -2585,8 +2659,8 @@ public class SettingsActivity extends Activity {
         private void loadWallpaperThumbs() {
             if (wallpaperThumbs != null) return;
             wallpaperThumbs = new Bitmap[5];
-            String[] files = {"wallpapers/sunset.jpg", "wallpapers/forest.jpg", "wallpapers/snow.jpg", "wallpapers/beach.jpg",
-                    "wallpapers/weather/few_clouds_day.jpg"};
+            String[] files = {"wallpapers/sunset.webp", "wallpapers/forest.webp", "wallpapers/snow.webp", "wallpapers/beach.webp",
+                    "wallpapers/weather/few_clouds_day.webp"};
             for (int i = 0; i < files.length; i++) {
                 try (java.io.InputStream in = getContext().getAssets().open(files[i])) {
                     android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
@@ -2599,7 +2673,7 @@ public class SettingsActivity extends Activity {
         }
 
         private void moveThumbnail(int dir) {
-            int count = thumbnailForSaver ? 7 : 5;
+            int count = thumbnailModes(thumbnailForSaver).length;
             int col = focus % 3, row = focus / 3;
             int next = focus;
             if (dir > 0) next = col < 2 && focus + 1 < count ? focus + 1 : Math.min(count - 1, focus + 3);
@@ -2615,12 +2689,17 @@ public class SettingsActivity extends Activity {
         }
 
         private void selectThumbnail() {
-            String selected = THUMB_MODES[focus];
-            if (thumbnailForSaver) Prefs.setSaverBackground("selected".equals(selected) ? "selected" : selected);
+            String selected = thumbnailModes(thumbnailForSaver)[focus];
+            if ("photos".equals(selected)) {
+                openPhotoPicker(thumbnailForSaver);
+                return;
+            }
+            if (thumbnailForSaver) Prefs.setSaverBackground(selected);
             else {
                 Prefs.setWallpaperMode(selected);
                 HomeData.get(getContext()).settingsChanged();
             }
+            settingsRowCache = null;
             screen = HOME_SETTINGS;
             focusSettingRow(thumbnailForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
             spoken.focusMoved();
@@ -2630,9 +2709,11 @@ public class SettingsActivity extends Activity {
             boolean saver = thumbnailForSaver;
             c.drawText(saver ? Ui.tr("Screensaver background") : Ui.tr("Home screen background"),
                     LIST_X * k + 30 * k, (LIST_TOP - 26) * k, keyHeading);
-            String[] labels = saver
-                    ? new String[] {Ui.tr("Sunset landscape"), Ui.tr("Green forest mountains"), Ui.tr("Snowy mountains"), Ui.tr("Beach"), Ui.tr("Weather and time"), Ui.tr("Use home background"), Ui.tr("Rotate landscapes")}
-                    : new String[] {Ui.tr("Sunset landscape"), Ui.tr("Green forest mountains"), Ui.tr("Snowy mountains"), Ui.tr("Beach"), Ui.tr("Weather and time")};
+            String[] modes = thumbnailModes(saver), rawLabels = thumbnailLabels(saver), labels = new String[rawLabels.length];
+            for (int i = 0; i < labels.length; i++) {
+                labels[i] = Ui.tr(rawLabels[i]);
+                if ("rotate".equals(modes[i])) labels[i] += " · " + rotationIntervalLabel(Prefs.wallpaperRotationMinutes());
+            }
             String current = saver ? Prefs.saverBackground() : Prefs.wallpaperMode();
             float gap = 22 * k, cardW = 258 * k, cardH = 180 * k;
             float startX = LIST_X * k + 20 * k, startY = LIST_TOP * k + 8 * k;
@@ -2649,16 +2730,115 @@ public class SettingsActivity extends Activity {
                     c.save(); c.clipRect(tmp); c.drawBitmap(wallpaperThumbs[i], null, tmp, thumbPaint); c.restore();
                     thumbShade.setColor(0x66000000); c.drawRoundRect(new RectF(tmp.left, tmp.bottom - 30 * k, tmp.right, tmp.bottom), 0, 0, thumbShade);
                 } else {
-                    Symbols.draw(getContext(), c, "sparkles", card.centerX(), card.top + 78 * k, 46 * k, 0xD9FFFFFF);
+                    Symbols.draw(getContext(), c, "photos".equals(modes[i]) ? "apps" : "sparkles",
+                            card.centerX(), card.top + 78 * k, 46 * k, 0xD9FFFFFF);
                 }
                 label.setTextAlign(Paint.Align.CENTER);
                 c.drawText(TextUtils.ellipsize(labels[i], new TextPaint(label), cardW - 16 * k, TextUtils.TruncateAt.END).toString(), card.centerX(), card.bottom - 24 * k, label);
-                boolean picked = saver ? ("selected".equals(current) ? i == 5 : current.equals(THUMB_MODES[i]))
-                        : current.equals(THUMB_MODES[i]);
+                boolean picked = current.equals(modes[i]);
                 if (picked) { Symbols.draw(getContext(), c, "check", card.right - 24 * k, card.top + 24 * k, 22 * k, 0xFFFFFFFF); }
                 if (f > 0) { thumbShade.setStyle(Paint.Style.STROKE); thumbShade.setStrokeWidth(3 * k); thumbShade.setColor(0xE6B7D7FF); c.drawRoundRect(card, 22 * k, 22 * k, thumbShade); thumbShade.setStyle(Paint.Style.FILL); }
             }
             c.drawText(Ui.tr("Choose with the arrows; OK saves. Back returns."), startX, (startY + 3 * (cardH + 26 * k) + 6 * k), hintPaint());
+        }
+
+        private void openPhotoPicker(boolean saver) {
+            photoPickerForSaver = saver;
+            photoReturnFocus = focus;
+            photoFiles = Photos.files(getContext());
+            if (photoFiles.isEmpty()) {
+                Toast.makeText(getContext(), Ui.tr("Send photos from Control LDZ first."), Toast.LENGTH_LONG).show();
+                Photos.importInbox(getContext(), () -> { photoFiles = Photos.files(getContext()); invalidate(); });
+                return;
+            }
+            screen = PHOTO_PICKER;
+            photoScroll = focus = 0;
+            photoThumbStart = -1;
+            loadPhotoThumbnails();
+            spoken.focusMoved();
+            invalidate();
+        }
+
+        private void loadPhotoThumbnails() {
+            if (photoThumbStart == photoScroll) return;
+            clearPhotoThumbnails();
+            if (thumbPaint == null) thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+            if (thumbShade == null) thumbShade = new Paint(Paint.ANTI_ALIAS_FLAG);
+            for (int i = 0; i < photoThumbs.length; i++) {
+                int at = photoScroll + i;
+                if (at >= photoFiles.size()) break;
+                try {
+                    byte[] bytes = Photos.thumbnail(photoFiles.get(at));
+                    photoThumbs[i] = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                } catch (Exception e) { AppLog.w("settings photo thumbnail: " + e.getMessage()); }
+            }
+            photoThumbStart = photoScroll;
+        }
+
+        private void clearPhotoThumbnails() {
+            for (int i = 0; i < photoThumbs.length; i++) {
+                if (photoThumbs[i] != null && !photoThumbs[i].isRecycled()) photoThumbs[i].recycle();
+                photoThumbs[i] = null;
+            }
+            photoThumbStart = -1;
+        }
+
+        private void selectPhoto() {
+            int at = photoScroll + focus;
+            if (at < 0 || at >= photoFiles.size()) return;
+            String name = photoFiles.get(at).getName();
+            Prefs.setSelectedPhoto(name);
+            if (photoPickerForSaver) Prefs.setSaverBackground("photos");
+            else {
+                Prefs.setWallpaperMode("photos");
+                HomeData.get(getContext()).settingsChanged();
+            }
+            clearPhotoThumbnails();
+            photoFiles = Collections.emptyList();
+            screen = HOME_SETTINGS;
+            focusSettingRow(photoPickerForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
+            spoken.focusMoved();
+        }
+
+        private void drawPhotoPicker(Canvas c) {
+            boolean saver = photoPickerForSaver;
+            c.drawText(saver ? Ui.tr("Screensaver photos") : Ui.tr("Home background photos"),
+                    LIST_X * k + 30 * k, (LIST_TOP - 26) * k, keyHeading);
+            if (photoThumbStart != photoScroll) loadPhotoThumbnails();
+            float cardW = 258 * k, cardH = 180 * k, gapX = 22 * k, gapY = 26 * k;
+            float startX = LIST_X * k + 20 * k, startY = LIST_TOP * k + 8 * k;
+            Paint label = Ui.text(Ui.medium, 22 * k, 0xE6FFFFFF);
+            for (int i = 0; i < rowCount(); i++) {
+                int at = photoScroll + i, col = i % 3, row = i / 3;
+                float x = startX + col * (cardW + gapX), y = startY + row * (cardH + gapY);
+                RectF card = new RectF(x, y, x + cardW, y + cardH);
+                float f = i == focus ? 1f : 0f;
+                thumbShade.setColor(f > 0 ? 0xFF29334E : 0xCC14213A);
+                c.drawRoundRect(card, 22 * k, 22 * k, thumbShade);
+                RectF photo = new RectF(card.left + 6 * k, card.top + 6 * k, card.right - 6 * k, card.top + 118 * k);
+                Bitmap bitmap = photoThumbs[i];
+                if (bitmap != null && !bitmap.isRecycled()) {
+                    c.save();
+                    c.clipRect(photo);
+                    c.drawBitmap(bitmap, null, photo, thumbPaint);
+                    c.restore();
+                    thumbShade.setColor(0x55000000);
+                    c.drawRoundRect(new RectF(photo.left, photo.bottom - 28 * k, photo.right, photo.bottom), 0, 0, thumbShade);
+                } else {
+                    Symbols.draw(getContext(), c, "apps", card.centerX(), photo.centerY(), 42 * k, 0xD9FFFFFF);
+                }
+                label.setTextAlign(Paint.Align.CENTER);
+                String name = Ui.trf("Photo {n}", "n", at + 1);
+                c.drawText(name, card.centerX(), card.bottom - 24 * k, label);
+                if (photoFiles.get(at).getName().equals(Prefs.selectedPhoto()))
+                    Symbols.draw(getContext(), c, "check", card.right - 24 * k, card.top + 24 * k, 22 * k, 0xFFFFFFFF);
+                if (f > 0) {
+                    thumbShade.setStyle(Paint.Style.STROKE); thumbShade.setStrokeWidth(3 * k); thumbShade.setColor(0xE6B7D7FF);
+                    c.drawRoundRect(card, 22 * k, 22 * k, thumbShade); thumbShade.setStyle(Paint.Style.FILL);
+                }
+            }
+            c.drawText(Ui.tr("Choose a photo with the arrows; OK selects it. Back returns."),
+                    startX, (startY + 3 * (cardH + gapY) + 6 * k), hintPaint());
         }
 
         private Paint hintPaint() { return Ui.text(Ui.regular, 23 * k, 0x99FFFFFF); }

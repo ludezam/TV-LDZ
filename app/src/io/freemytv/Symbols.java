@@ -39,7 +39,7 @@ final class Symbols {
         synchronized (CACHE) {
             if (CACHE.containsKey(name)) return CACHE.get(name);
             Bitmap b = null;
-            try (InputStream in = c.getAssets().open("symbols/" + name + ".png")) {
+            try (InputStream in = c.getAssets().open("symbols/" + name + ".webp")) {
                 b = BitmapFactory.decodeStream(in);
                 if (b != null) {
                     b = b.extractAlpha();

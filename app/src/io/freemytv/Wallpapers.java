@@ -21,7 +21,7 @@ final class Wallpapers {
 
     /** Bundled 16:9 sunset so the background remains usable without network access. */
     static Backdrop sunset(Context context) {
-        try (InputStream in = context.getAssets().open("wallpapers/sunset.jpg")) {
+        try (InputStream in = context.getAssets().open("wallpapers/sunset.webp")) {
             Bitmap bitmap = BitmapFactory.decodeStream(in);
             if (bitmap != null) return Backdrop.make(bitmap, true, true, Prefs.wallpaperBlurred());
         } catch (Exception e) {
@@ -74,7 +74,7 @@ final class Wallpapers {
 
     private static Bitmap bundledImage(Context context, String mode) {
         String name = "forest".equals(mode) || "snow".equals(mode) || "beach".equals(mode) ? mode : "sunset";
-        try (InputStream in = context.getAssets().open("wallpapers/" + name + ".jpg")) {
+        try (InputStream in = context.getAssets().open("wallpapers/" + name + ".webp")) {
             return BitmapFactory.decodeStream(in);
         } catch (Exception e) {
             AppLog.w("Bundled wallpaper " + name + ": " + e.getMessage());
@@ -101,7 +101,7 @@ final class Wallpapers {
         else if (code == 2) name = day ? "partly_cloudy_day" : "few_clouds_night";
         else if (code == 1) name = day ? "few_clouds_day" : "mostly_clear_night";
         else name = day ? "clear_day" : "clear_night";
-        try (InputStream in = context.getAssets().open("wallpapers/weather/" + name + ".jpg")) {
+        try (InputStream in = context.getAssets().open("wallpapers/weather/" + name + ".webp")) {
             return BitmapFactory.decodeStream(in);
         } catch (Exception e) {
             AppLog.w("Weather photo " + name + ": " + e.getMessage());
