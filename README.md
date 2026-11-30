@@ -41,11 +41,17 @@ Capturas reais da interface em uma TV TCL com Android TV. Para explorar a experi
 
 Você pode escolher os fundos da **Tela inicial** e da **Tela de descanso** de forma independente. As opções incluem paisagens embutidas, fotos enviadas pelo Controle LDZ e **Clima e horário**, que usa ilustrações de acordo com a previsão e o período do dia. No descanso, **Usar o fundo do Início** reaproveita a escolha da tela inicial.
 
-Em **Alternar paisagens**, o app busca fotografias de paisagens e do espaço no Wikimedia Commons. Enquanto uma imagem carrega, ou se a rede falhar, ele usa as paisagens que já vêm no app. Na demo, a rotação usa apenas essas imagens locais.
+Em **Alternar paisagens**, o app busca fotografias de paisagens e do espaço no Wikimedia Commons. Enquanto uma imagem carrega, ou se a rede falhar, ele usa as paisagens que já vêm no app. Na TV, o catálogo online é renovado a cada 24 horas e evita repetir as imagens do catálogo anterior. Se a rede falhar, imagens já disponíveis continuam sendo usadas. Na demo, a rotação usa apenas imagens locais.
 
 ## Baixar
 
-- **Versão atual: 2.2.22.** Baixe o APK nos [Releases](https://github.com/ludezam/TV-LDZ/releases/latest). O Controle LDZ, Quadro LDZ e Tempo LDZ são aplicativos separados e também podem ser obtidos pela categoria **Outros Apps** nos Ajustes.
+- **Versão atual: 2.2.23.** Baixe o APK nos [Releases](https://github.com/ludezam/TV-LDZ/releases/latest). O Controle LDZ, Quadro LDZ e Tempo LDZ são aplicativos separados e também podem ser obtidos pela categoria **Outros Apps** nos Ajustes.
+### Instalar direto na TV pelo Downloader
+
+1. Abra o app **Downloader** na TV.
+2. Digite o código **6554939** e confirme.
+3. Na página que abrir, baixe o APK do TV LDZ e escolha **Instalar**. Se solicitado, permita instalações pelo Downloader nas configurações do Android.
+
 - **Tempo LDZ:** [projeto, código e releases](https://github.com/ludezam/tempoLDZ), distribuído separadamente.
 - **Quadro LDZ:** [projeto, instruções e releases](https://github.com/ludezam/Quadro-LDZ), distribuído separadamente.
 
@@ -57,8 +63,10 @@ O **Controle LDZ** é instalado como aplicativo separado e pode ser baixado dire
 
 O TV LDZ e os cards de Outros Apps consultam arquivos JSON públicos em `raw.githubusercontent.com`, em vez da API de releases do GitHub, cuja cota sem autenticação é compartilhada por endereço IP. Cada projeto mantém um `update.json` na raiz do branch principal e o atualiza junto com cada release, com versão, tag, nome do APK, tamanho, SHA-256 e identificador do pacote. Gere os valores com `tools/Write-UpdateManifest.ps1`; publique o arquivo no branch principal antes ou junto da release. Veja o [guia de manifestos](docs/update-manifests.md). Os cards consultam os manifestos de Controle LDZ, Quadro LDZ e Tempo LDZ em seus próprios repositórios.
 
-## Versão atual: 2.2.22
+## Versão atual: 2.2.23
 
+- Troca a tabela comparativa em **Mais informações** por mostradores de RAM, armazenamento e uso de CPU do TV LDZ, atualizados enquanto a tela está aberta.
+- Renova o catálogo online de paisagens a cada 24 horas sem repetir os IDs do catálogo anterior; mantém imagens locais como alternativa quando a rede falha.
 - Reduz o APK para cerca de **9,5 MB** ao converter 53 imagens internas para WebP qualidade 90, sem alterar suas dimensões.
 - Personaliza a tela inicial e a tela de descanso com paisagens, fotos enviadas pelo Controle LDZ, ilustrações de clima e alternância de paisagens online, com opções independentes e intervalos ajustáveis.
 - Reúne Ajustes por categorias, o perfil **TV LDZ Fast**, controles de som e Wi-Fi e downloads opcionais dos apps LDZ.
