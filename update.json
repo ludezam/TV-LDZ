@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version": "2.2.22",
-  "tag": "v2.2.22",
+  "version": "2.2.23",
+  "tag": "v2.2.23",
   "apk": "TV-LDZ.apk",
   "size": 9481216,
-  "sha256": "f943fe9a5edaaba2a759524c71670967627948fe257d36c4e5482a404e13ef74",
+  "sha256": "8de9f7560fea7cc04e9b798a1b329d3679306c712f209a298a1e3be127065908",
   "package": "io.freemytv"
 }
