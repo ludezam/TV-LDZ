@@ -3,7 +3,7 @@
     <!-- Black while Android creates the home screen window; the app's automatic theme is drawn afterward. -->
     <color name="home_background">#000000</color>
 
-    <style name="FreeMyTV.Home" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
+    <style name="TVLDZ.Home" parent="@android:style/Theme.DeviceDefault.NoActionBar.Fullscreen">
         <item name="android:windowBackground">@color/home_background</item>
         <item name="android:windowContentOverlay">@null</item>
         <item name="android:windowShowWallpaper">false</item>

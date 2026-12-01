@@ -13,3 +13,13 @@
 /.gitignore apoio/
 app/assets/custom/
 /Imagens originais antes WebP 90/
+
+# Never commit generated APKs, signatures, or build outputs.
+**/out/
+**/*.apk
+**/*.apk.idsig
+**/*.keystore
+**/*.jks
+**/*password*
+**/*credentials*
+

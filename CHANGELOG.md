@@ -1,3 +1,7 @@
+## 2.3.1
+- Introduces the final Android package r.com.ldz.tvldz alongside a separately signed transition APK for migrating settings from io.freemytv.
+- Updates public updater metadata to point at the final package and documents the migration workflow.
+
 ## 2.2.22
 - Reduz o tamanho do APK convertendo fundos, ícones e artes dos cards para WebP qualidade 90, mantendo as dimensões.
 - Mantém os originais preservados localmente durante a avaliação visual.

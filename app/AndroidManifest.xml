@@ -1,12 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="io.freemytv"
-    android:versionCode="55"
-    android:versionName="2.2.22">
+    package="br.com.ldz.tvldz"
+    android:versionCode="2"
+    android:versionName="2.3.1">
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
-    <!-- After the TV boots (and after a TV update), checks that Free My TV mode is still as you left it. -->
+    <!-- After the TV boots (and after a TV update), checks that TV LDZ mode is still as you left it. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- The sleep timer's minutes left over any app (SleepOverlay), when picked; allowed through ADB, as Android TV
          has no screen for it. -->
@@ -103,19 +103,24 @@
         android:banner="@drawable/banner"
         android:allowBackup="false"
         android:usesCleartextTraffic="false">
+        <activity
+            android:name=".MigrationActivity"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:screenOrientation="landscape" />
 
-        <!-- The app's icon opens the settings (switch between Free My TV and the original home screen). -->
+        <!-- The app's icon opens the settings (switch between TV LDZ and the original home screen). -->
         <activity
             android:name=".SettingsActivity"
             android:process=":home"
             android:exported="true"
             android:label="@string/app_name"
             android:launchMode="singleTask"
-            android:taskAffinity="io.freemytv.settings"
+            android:taskAffinity="br.com.ldz.tvldz.settings"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
-            android:theme="@style/FreeMyTV.Home">
+            android:theme="@style/TVLDZ.Home">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
@@ -124,7 +129,7 @@
         </activity>
 
         <!-- The home screen. Its own process (:home): if it ever crashes, the safety net in the main process still
-             works. It only becomes the TV's home screen in Free My TV mode (cmd package set-home-activity). -->
+             works. It only becomes the TV's home screen in TV LDZ mode (cmd package set-home-activity). -->
         <activity
             android:name=".HomeActivity"
             android:process=":home"
@@ -138,7 +143,7 @@
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
-            android:theme="@style/FreeMyTV.Home">
+            android:theme="@style/TVLDZ.Home">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.HOME" />
@@ -150,11 +155,11 @@
             android:name=".SystemSettingsActivity"
             android:process=":home"
             android:exported="false"
-            android:taskAffinity="io.freemytv.systemsettings"
+            android:taskAffinity="br.com.ldz.tvldz.systemsettings"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
-            android:theme="@style/FreeMyTV.Home" />
+            android:theme="@style/TVLDZ.Home" />
 
         <!-- Fire TV: the same home screen opened as a regular app (no resumeWhilePausing, which leaves window focus on
              Amazon's paused launcher on Fire OS). -->
@@ -164,11 +169,11 @@
             android:exported="false"
             android:label="@string/app_name"
             android:launchMode="singleTask"
-            android:taskAffinity="io.freemytv.settings"
+            android:taskAffinity="br.com.ldz.tvldz.settings"
             android:excludeFromRecents="true"
             android:screenOrientation="landscape"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize|uiMode|density|fontScale|locale|layoutDirection"
-            android:theme="@style/FreeMyTV.Home" />
+            android:theme="@style/TVLDZ.Home" />
 
         <service
             android:name=".Screensaver"
@@ -222,9 +227,9 @@
              only adb's shell may write (PhotoInbox checks). -->
         <provider
             android:name=".PhotoInbox"
-            android:authorities="io.freemytv.photos"
+            android:authorities="br.com.ldz.tvldz.photos"
             android:exported="true" />
-        <provider android:name=".RemoteSettingsProvider" android:authorities="io.freemytv.remote" android:process=":home" android:exported="true" />
+        <provider android:name=".RemoteSettingsProvider" android:authorities="br.com.ldz.tvldz.remote" android:process=":home" android:exported="true" />
         <receiver android:name=".CompanionInstallReceiver" android:process=":home" android:exported="false" />
 
         <!-- The sleep timer's minutes left over any app, while the timer runs. A process of its own: a foreground
