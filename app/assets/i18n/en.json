@@ -354,5 +354,9 @@
  "{on} of {total}": "{on} of {total}",
  "{time} left": "{time} left",
  "{version} is out: build it again": "{version} is out: build it again",
- "← → to move · OK to drop · Back to cancel": "← → to move · OK to drop · Back to cancel"
+ "← → to move · OK to drop · Back to cancel": "← → to move · OK to drop · Back to cancel",
+ "App information": "App information",
+ "Uninstall": "Uninstall",
+ "Pin to shelf": "Pin to shelf"
 }
+

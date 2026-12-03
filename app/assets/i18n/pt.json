@@ -457,5 +457,9 @@
  "Installed": "Instalado",
  "Installation cancelled": "Instalação cancelada",
  "Android could not install this app": "O Android não conseguiu instalar este app",
- "← categories  ·  ↑ ↓ apps  ·  OK downloads or installs": "← categorias  ·  ↑ ↓ apps  ·  OK baixa ou instala"
+ "← categories  ·  ↑ ↓ apps  ·  OK downloads or installs": "← categorias  ·  ↑ ↓ apps  ·  OK baixa ou instala",
+ "Pin to shelf": "Fixar na prateleira",
+ "App information": "Informações do app",
+ "Uninstall": "Desinstalar"
 }
+

@@ -1474,15 +1474,13 @@ public class SettingsActivity extends Activity {
         private int actionInfoRow() { return actionStart() + 7; }
         private int actionVolumeRow() { return actionStart() + 8; }
         private int actionSoundSettingsRow() { return actionStart() + 9; }
-        private int actionMigrationRow() { return actionStart() + 10; }
 
         private String[] menuSettingLabels() {
             if (menuSettingLabelCache != null) return menuSettingLabelCache;
             String[] base = settingLabels();
             String[] actions = {Ui.tr("Home Screen"), Ui.tr("Screensaver, preview"), Ui.tr("Shelf"),
                     Ui.tr("Top Buttons"), Ui.tr("Remote Buttons"), Ui.tr("Sleep Timer"),
-                    Ui.tr("TV Settings"), Ui.tr("More information"), Ui.tr("Volume"), Ui.tr("More sound settings"),
-                    Ui.tr("Transfer settings and photos")};
+                    Ui.tr("TV Settings"), Ui.tr("More information"), Ui.tr("Volume"), Ui.tr("More sound settings")};
             String[] all = new String[base.length + actions.length];
             System.arraycopy(base, 0, all, 0, base.length);
             System.arraycopy(actions, 0, all, base.length, actions.length);
@@ -1492,14 +1490,13 @@ public class SettingsActivity extends Activity {
 
         private String[] menuSettingValues() {
             String[] base = settingValues();
-            String[] all = new String[base.length + 11];
+            String[] all = new String[base.length + 10];
             System.arraycopy(base, 0, all, 0, base.length);
             java.util.Arrays.fill(all, base.length, all.length, "›");
             all[actionHomeRow()] = freeActive() ? (Prefs.fastMode() ? "TV LDZ Fast" : "TV LDZ") : Ui.tr("Original");
             all[actionSaverRow()] = Ui.tr("Preview");
             all[actionSleepRow()] = sleepLeft == 0 ? Ui.tr("Off") : Ui.trf("{time} left", "time", SleepTimer.duration(sleepLeft));
             all[actionVolumeRow()] = volumeValue();
-            all[actionMigrationRow()] = "›";
             return all;
         }
 
@@ -1548,7 +1545,7 @@ public class SettingsActivity extends Activity {
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 4) {
                         grouped.clear();
-                        int[] order = {updatesRow(), 0, actionSleepRow(), actionTvSettingsRow(), actionInfoRow(), actionMigrationRow()};
+                        int[] order = {updatesRow(), 0, actionSleepRow(), actionTvSettingsRow(), actionInfoRow()};
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     }
                     int[] indexed = new int[grouped.size()];
@@ -2584,9 +2581,6 @@ public class SettingsActivity extends Activity {
             } else if (screen == HOME_SETTINGS && homeSettingRow() == actionInfoRow()) {
                 screen = MAIN_INFO;
                 focus = 0;
-            } else if (screen == HOME_SETTINGS && homeSettingRow() == actionMigrationRow()) {
-                activity.startActivity(new Intent(activity, MigrationActivity.class));
-                return;
             } else if (screen == HOME_SETTINGS && homeSettingRow() == WATCH_ROW) {
                 if (watchLocked()) return;
                 openWatchApps();
@@ -2892,3 +2886,4 @@ public class SettingsActivity extends Activity {
 
     }
 }
+

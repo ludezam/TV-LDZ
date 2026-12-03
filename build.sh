@@ -147,7 +147,7 @@ EOF
 esac
 # On Windows javac separates paths with ";", and d8 and apksigner are .bat files.
 CPSEP=:; BAT=; case "$(uname -s 2>/dev/null)" in MINGW*|MSYS*|CYGWIN*) CPSEP=";"; BAT=.bat ;; esac
-"$JAVAC" -nowarn -Xlint:-options -source 8 -target 8 -bootclasspath "$AJ$CPSEP$BT/core-lambda-stubs.jar" -classpath "$AJ" \
+"$JAVAC" -nowarn -Xlint:-options -source 8 -target 8 -classpath "$AJ" \
   -encoding UTF-8 -d out/classes $(find app/src out/gen -name '*.java')
 "$BT/d8$BAT" --release --min-api 26 --lib "$AJ" --output out $(find out/classes -name '*.class')
 if command -v zip >/dev/null; then (cd out && zip -qj base.apk classes.dex)
@@ -160,3 +160,4 @@ else "${JAVA_HOME:+$JAVA_HOME/bin/}jar" --update --file out/base.apk -C out clas
 "$BT/apksigner$BAT" sign --ks "$TVLDZ_KEYSTORE" --ks-pass env:TVLDZ_KEYSTORE_PASS --key-pass env:TVLDZ_KEYSTORE_PASS \
   --out "TV-LDZ.apk" out/aligned.apk
 echo 'Built TV-LDZ.apk. Install: adb install -r "TV-LDZ.apk"'
+

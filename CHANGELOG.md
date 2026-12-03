@@ -1,7 +1,11 @@
-## 2.3.1
-- Introduces the final Android package r.com.ldz.tvldz alongside a separately signed transition APK for migrating settings from io.freemytv.
-- Updates public updater metadata to point at the final package and documents the migration workflow.
+## 2.3.2
+- Adds a long-press app menu in All Apps for pinning/unpinning, Android app information, and uninstall.
+- Keeps the shelf menu's existing actions; colors Unpin in dark orange and Uninstall in red.
+- Removes the settings import/transfer entry from System.
 
+## 2.3.1
+- Introduces the final Android package `br.com.ldz.tvldz` alongside a separately signed transition APK for migrating settings from `io.freemytv`.
+- Updates public updater metadata to point at the final package and documents the migration workflow.
 ## 2.2.22
 - Reduz o tamanho do APK convertendo fundos, ícones e artes dos cards para WebP qualidade 90, mantendo as dimensões.
 - Mantém os originais preservados localmente durante a avaliação visual.
@@ -145,6 +149,7 @@
 - Remove Destaques e opções relacionadas, Widget tocando agora, Minhas fotos e o desenho decorativo de Wi‑Fi.
 - Mantém somente o relógio no topo da tela inicial.
 - Preserva as preferências antigas sem apagar as fotos guardadas no aparelho.
+
 
 
 

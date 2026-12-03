@@ -2,22 +2,15 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.1** · pacote final `br.com.ldz.tvldz`.
+**Versão atual: 2.3.2** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
 Baixe **`TV-LDZ.apk`** na [release mais recente](https://github.com/ludezam/TV-LDZ/releases/latest). Para instalar diretamente na TV com o Downloader, abra o app, digite o código **6554939**, baixe `TV-LDZ.apk` e confirme a instalação.
 
-### Migração de versões antigas
+### Compatibilidade de instalações anteriores
 
-A release 2.3.1 também inclui **`TV-LDZ-2.3.1-Transicao.apk`**, que mantém o pacote `io.freemytv` e sua assinatura legada apenas para exportar as configurações antigas:
-
-1. Instale a variante de transição por cima do TV LDZ antigo.
-2. Exporte as configurações para um ZIP e guarde-o fora da TV.
-3. Instale `TV-LDZ.apk`, abra o app e importe o ZIP.
-4. Confira as configurações e então, se quiser, desinstale o app antigo.
-
-O pacote final e o antigo são apps Android distintos; não é possível atualizar diretamente de `io.freemytv` para `br.com.ldz.tvldz`. A variante de transição é temporária e não recebe atualizações pelo manifesto do pacote final. Uma instalação nova deve usar somente `TV-LDZ.apk`.
+A versão 2.3.2 mantém o pacote final `br.com.ldz.tvldz` e a mesma assinatura da 2.3.1. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes desta versão.
 
 ## Recursos
 
@@ -48,4 +41,5 @@ O manifesto `update.json` na raiz publica a versão do pacote final. Ele deve se
 - Paisagens, ilustrações do clima e identidade visual: criadas com IA pelo autor desta versão.
 - Fontes e ícones de terceiros: veja [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - Apps separados: [Controle LDZ](https://github.com/ludezam/Controle-LDZ), [Quadro LDZ](https://github.com/ludezam/Quadro-LDZ) e [Tempo LDZ](https://github.com/ludezam/tempoLDZ).
+
 
