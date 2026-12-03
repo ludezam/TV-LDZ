@@ -31,11 +31,11 @@ final class CompanionApps {
     }
     static final App[] APPS = {
         new App("Controle LDZ", "Controle-LDZ", "br.com.ldz.controle", "Controle-LDZ",
-            "a782cd40ed0b6d380cb243c4b8cdd120b7de91792cfac1105e273bba4cdd445c", "controle"),
+            "a782cd40ed0b6d380cb243c4b8cdd120b7de91792cfac1105e273bba4cdd445c", "controle.webp"),
         new App("Quadro LDZ", "Quadro-LDZ", "br.com.galeria.painel", "Quadro-LDZ",
-            "749b6ef9bf363b1c45b602cacf83a64f81c863cf046f62c92757d91efd8e1471", "quadro"),
+            "749b6ef9bf363b1c45b602cacf83a64f81c863cf046f62c92757d91efd8e1471", "quadro.webp"),
         new App("Tempo LDZ", "tempoLDZ", "br.com.ldz.tempotv", "Tempo-LDZ",
-            "02625d71f9422eb9bec6c4a9187f0b271758c981d64128896d56b59220c1c909", "tempo")
+            "02625d71f9422eb9bec6c4a9187f0b271758c981d64128896d56b59220c1c909", "tempo.png")
     };
     static final String ACTION = "br.com.ldz.tvldz.COMPANION_INSTALL";
     private static final ExecutorService WORK = Executors.newSingleThreadExecutor();
@@ -191,3 +191,4 @@ final class CompanionApps {
         StringBuilder result=new StringBuilder(); for(byte b:bytes) result.append(String.format("%02x",b)); return result.toString();
     }
 }
+

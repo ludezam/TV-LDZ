@@ -1,3 +1,8 @@
+## 2.3.3
+- Aumenta 1,5× o relógio, a data e as informações do clima na tela de descanso.
+- Divide o clima em condição atual na primeira linha e máxima/mínima na linha seguinte.
+- Atualiza a arte do card Tempo LDZ para o banner atual do projeto.
+
 ## 2.3.2
 - Adds a long-press app menu in All Apps for pinning/unpinning, Android app information, and uninstall.
 - Keeps the shelf menu's existing actions; colors Unpin in dark orange and Uninstall in red.

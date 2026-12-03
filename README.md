@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.2** · pacote final `br.com.ldz.tvldz`.
+**Versão atual: 2.3.3** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
@@ -10,12 +10,12 @@ Baixe **`TV-LDZ.apk`** na [release mais recente](https://github.com/ludezam/TV-L
 
 ### Compatibilidade de instalações anteriores
 
-A versão 2.3.2 mantém o pacote final `br.com.ldz.tvldz` e a mesma assinatura da 2.3.1. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes desta versão.
+A versão 2.3.3 mantém o pacote final `br.com.ldz.tvldz` e a mesma assinatura da 2.3.2. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
 
 ## Recursos
 
 - Home personalizável com fundos locais, clima e horário, fotos do Controle LDZ e paisagens online; fallback local durante carregamentos e renovação diária do catálogo.
-- Tela de descanso, opções de aparência e perfil **TV LDZ Fast**.
+- Tela de descanso com hora, data e clima ampliados; opções de aparência e perfil **TV LDZ Fast**.
 - Ajustes por categorias, widgets de métricas locais de RAM, armazenamento e CPU, e cards para baixar apps LDZ separados.
 - Atualizações verificadas pelo `update.json` público, com tamanho, SHA-256, identificador do pacote e confirmação final do Android.
 

@@ -932,7 +932,7 @@ public class SettingsActivity extends Activity {
             if (!companionIconsLoaded) {
                 companionIconsLoaded = true;
                 for (int i = 0; i < companionIcons.length; i++) {
-                    String path = "companion/" + CompanionApps.APPS[i].art + ".webp";
+                    String path = "companion/" + CompanionApps.APPS[i].art;
                     try {
                         android.graphics.BitmapFactory.Options options = new android.graphics.BitmapFactory.Options();
                         options.inJustDecodeBounds = true;

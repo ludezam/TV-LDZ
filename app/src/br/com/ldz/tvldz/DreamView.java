@@ -49,9 +49,9 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     /** Photos 10% larger than the screen (the zoom goes up to 1.1 without upscaling). */
     private static final int PW = 2112, PH = 1188;
     private static final float MARGIN = 80, RIGHT = 1840, TITLE_W = 900, META_BASE = 1008;
-    // Screensaver clock/date/weather: compact lower-left block (about half the previous scale).
+    // Screensaver clock/date/weather: enlarged lower-left block.
     private static final float SAVER_LEFT = 80, SAVER_DATE_BASE = 790, SAVER_CLOCK_TOP = 820,
-            SAVER_CLOCK_SIZE = 100, SAVER_WEATHER_BASE = 970;
+            SAVER_CLOCK_SIZE = 150, SAVER_WEATHER_BASE = 970;
     private static final float QUOTES_GAP = 52;
     private static final double DRIFT_PERIOD_S = 600;
     // The high and low and the stale prices line, made again only when they change (drawn on every frame).
@@ -255,18 +255,18 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         content.setPosition(0, 0, w, h);
         chrome.setPosition(0, 0, w, h);
         // Without photos (the clock over the aurora).
-        datePaint = Ui.text(Ui.semibold, 18 * k, 0xE6FFFFFF);
+        datePaint = Ui.text(Ui.semibold, 27 * k, 0xE6FFFFFF);
         datePaint.setTextAlign(Paint.Align.LEFT);
-        clockPaint = Ui.numbers(Ui.thin, 140 * k, 0xF2FFFFFF);
+        clockPaint = Ui.numbers(Ui.thin, 210 * k, 0xF2FFFFFF);
         clockPaint.setTextAlign(Paint.Align.LEFT);
         clockPaint.setLetterSpacing(-0.01f);
-        weatherPaint = Ui.numbers(Ui.medium, 15 * k, 0xE6FFFFFF);
-        weatherDim = Ui.numbers(Ui.regular, 14 * k, 0xBFFFFFFF);
+        weatherPaint = Ui.numbers(Ui.medium, 22.5f * k, 0xE6FFFFFF);
+        weatherDim = Ui.numbers(Ui.regular, 21 * k, 0xBFFFFFFF);
         quotePaint = Ui.numbers(Ui.medium, 24 * k, 0x99FFFFFF);
         stalePaint = Ui.text(Ui.regular, 20 * k, 0x59FFFFFF);
         stalePaint.setTextAlign(Paint.Align.CENTER);
         // With photos: the corner (date, clock, prices) and the caption.
-        cornerDate = Ui.numbers(Ui.semibold, 15 * k, 0xF2FFFFFF);
+        cornerDate = Ui.numbers(Ui.semibold, 22.5f * k, 0xF2FFFFFF);
         cornerQuote = Ui.numbers(Ui.regular, 23 * k, 0xC7FFFFFF);
         cornerStale = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
         cornerClock = Ui.numbers(Ui.displaySemibold, SAVER_CLOCK_SIZE * k, 0xF2FFFFFF);
@@ -584,17 +584,13 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
                 String temp = HomeData.degrees(wx.temp), condition = HomeData.condition(wx.code, wx.isDay);
                 String range = HomeData.highLow(wx, "  ");
                 String symbol = Symbols.weather(wx.code, wx.isDay);
-                float size = 15 * k, sw = Symbols.width(getContext(), symbol, size);
-                float weatherWidth = sw + 10 * k + cornerDate.measureText(temp + "  " + condition + range);
-                float weatherScale = fitLineScale(cornerClock.measureText(clock), weatherWidth);
-                c.save();
-                c.scale(weatherScale, weatherScale, left, SAVER_WEATHER_BASE * k);
+                float size = 22.5f * k, sw = Symbols.width(getContext(), symbol, size);
                 Symbols.draw(getContext(), c, symbol, x + sw / 2, SAVER_WEATHER_BASE * k - Ui.halfCap(cornerDate), size, 0xF2FFFFFF);
-                x += sw + 10 * k;
+                x += sw + 15 * k;
                 drawSoftText(c, temp, x, SAVER_WEATHER_BASE * k, cornerDate);
                 x += cornerDate.measureText(temp + "  ");
-                drawSoftText(c, condition + range, x, SAVER_WEATHER_BASE * k, cornerDate);
-                c.restore();
+                drawSoftText(c, condition, x, SAVER_WEATHER_BASE * k, cornerDate);
+                drawSoftText(c, range, left, (SAVER_WEATHER_BASE + 34) * k, cornerDate);
             }
             float dateWidth = cornerDate.measureText(date);
             float dateScale = fitLineScale(cornerClock.measureText(clock), dateWidth);
@@ -976,10 +972,10 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         c.restore();
         drawSoftText(c, clock, x0, clockBase, clockPaint);
 
-        // Weather: symbol, temperature, high and low, centered under the clock.
+        // Weather: current condition on the first line; today's high and low on the second.
         HomeData.Weather wx = data.weather;
         if (!Double.isNaN(wx.temp) && Prefs.weather()) {
-            float base = clockBase + 40 * k;
+            float base = clockBase + 46 * k;
             String symbol = Symbols.weather(wx.code, wx.isDay);
             String now = HomeData.degrees(wx.temp);
             if (wx != rangeWeather || Ui.generation != rangeGeneration || Prefs.version != rangePrefs) {
@@ -989,18 +985,15 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
                 rangePrefs = Prefs.version;
             }
             String condition = HomeData.condition(wx.code, wx.isDay);
-            float sw = Symbols.width(getContext(), symbol, 16 * k);
-            float rowWidth = sw + 12 * k + weatherPaint.measureText(now + "  " + condition + "  " + range);
-            float weatherScale = fitLineScale(clockWidth, rowWidth);
-            c.save();
-            c.scale(weatherScale, weatherScale, x0, base);
+            float symbolSize = 24 * k;
+            float sw = Symbols.width(getContext(), symbol, symbolSize);
             float x = x0;
-            Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(weatherPaint), 16 * k, 0xE6FFFFFF);
-            x += sw + 12 * k;
+            Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(weatherPaint), symbolSize, 0xE6FFFFFF);
+            x += sw + 18 * k;
             drawSoftText(c, now, x, base, weatherPaint);
             x += weatherPaint.measureText(now + "  ");
-            drawSoftText(c, condition + "  " + range, x, base, weatherDim);
-            c.restore();
+            drawSoftText(c, condition, x, base, weatherDim);
+            drawSoftText(c, range, x0, base + 34 * k, weatherDim);
         }
 
         // Prices near the bottom edge: small white logo + value, all four on one line.
@@ -1035,3 +1028,4 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         }
     }
 }
+
