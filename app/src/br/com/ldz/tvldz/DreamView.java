@@ -141,7 +141,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     private float k = 1;
     private long minute = -1;
     private String clock = "", date = "";
-    private Paint datePaint, clockPaint, weatherPaint, weatherDim, quotePaint, stalePaint;
+    private Paint quotePaint, stalePaint;
     private Paint cornerDate, cornerQuote, cornerStale, cornerClock, labelPaint, metaPaint, hintPaint;
     private TextPaint titlePaint;
 
@@ -254,14 +254,6 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         scene.setSize(w, h);
         content.setPosition(0, 0, w, h);
         chrome.setPosition(0, 0, w, h);
-        // Without photos (the clock over the aurora).
-        datePaint = Ui.text(Ui.semibold, 27 * k, 0xE6FFFFFF);
-        datePaint.setTextAlign(Paint.Align.LEFT);
-        clockPaint = Ui.numbers(Ui.thin, 210 * k, 0xF2FFFFFF);
-        clockPaint.setTextAlign(Paint.Align.LEFT);
-        clockPaint.setLetterSpacing(-0.01f);
-        weatherPaint = Ui.numbers(Ui.medium, 22.5f * k, 0xE6FFFFFF);
-        weatherDim = Ui.numbers(Ui.regular, 21 * k, 0xBFFFFFFF);
         quotePaint = Ui.numbers(Ui.medium, 24 * k, 0x99FFFFFF);
         stalePaint = Ui.text(Ui.regular, 20 * k, 0x59FFFFFF);
         stalePaint.setTextAlign(Paint.Align.CENTER);
@@ -279,13 +271,13 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         metaPaint.setLetterSpacing(0.014f);
         Symbols.warmWeather(getContext(), 30 * k);   // the corner's
         Symbols.warmWeather(getContext(), 32 * k);   // under the clock
-        for (Paint p : new Paint[] {datePaint, clockPaint, weatherPaint, weatherDim, quotePaint, stalePaint,
+        for (Paint p : new Paint[] {quotePaint, stalePaint,
                 cornerDate, cornerQuote, cornerStale, cornerClock, labelPaint, titlePaint, metaPaint, hintPaint, barPaint}) {
             p.setShadowLayer(28 * k, 0, 3 * k, 0xE0000000);
         }
         // Android 9 does not reliably replay text shadow layers from a Picture. The compact saver labels
         // get an explicit, blurred glyph mask instead, which is rendered consistently on API 28 and later.
-        for (Paint p : new Paint[] {datePaint, clockPaint, weatherPaint, weatherDim, cornerDate, cornerClock}) {
+        for (Paint p : new Paint[] {cornerDate, cornerClock}) {
             p.clearShadowLayer();
         }
         fitPlaying();
@@ -578,37 +570,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         try {
             float left = SAVER_LEFT * k;
             float right = RIGHT * k;
-            float x = left;
-            HomeData.Weather wx = data.weather;
-            if (!Double.isNaN(wx.temp) && Prefs.weather()) {
-                String temp = HomeData.degrees(wx.temp), condition = HomeData.condition(wx.code, wx.isDay);
-                String range = HomeData.highLow(wx, "  ");
-                String symbol = Symbols.weather(wx.code, wx.isDay);
-                float size = 22.5f * k, sw = Symbols.width(getContext(), symbol, size);
-                Symbols.draw(getContext(), c, symbol, x + sw / 2, SAVER_WEATHER_BASE * k - Ui.halfCap(cornerDate), size, 0xF2FFFFFF);
-                x += sw + 15 * k;
-                drawSoftText(c, temp, x, SAVER_WEATHER_BASE * k, cornerDate);
-                x += cornerDate.measureText(temp + "  ");
-                drawSoftText(c, condition, x, SAVER_WEATHER_BASE * k, cornerDate);
-                drawSoftText(c, range, left, (SAVER_WEATHER_BASE + 34) * k, cornerDate);
-            }
-            float dateWidth = cornerDate.measureText(date);
-            float dateScale = fitLineScale(cornerClock.measureText(clock), dateWidth);
-            c.save();
-            c.scale(dateScale, dateScale, left, SAVER_DATE_BASE * k);
-            drawSoftText(c, date, left, SAVER_DATE_BASE * k, cornerDate);
-            c.restore();
-
-            Glass g = glass;
-            if (g != null && glassShader != null) {
-                // The shadow under the glass: sets the digits apart from a bright photo.
-                shadowPaint.setAlpha(255);
-                c.drawBitmap(g.shadow, g.x, g.y + 2 * k, shadowPaint);
-            } else {
-                Rect ink = new Rect();
-                cornerClock.getTextBounds(clock, 0, clock.length(), ink);
-                drawSoftText(c, clock, left - ink.left, SAVER_CLOCK_TOP * k - ink.top, cornerClock);
-            }
+            drawClockAndWeather(c, true);
 
             // Compact prices under the clock, right-aligned.
             float base = (SAVER_CLOCK_TOP + Ui.cap(cornerClock) / k + QUOTES_GAP) * k;
@@ -938,13 +900,33 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         final int gen = generation;
         worker.execute(() -> {
             Bitmap ready = null;
+            boolean rotating = "rotate".equals(mode);
             try {
-                ready = "rotate".equals(mode) ? Wallpapers.rotatingImage(getContext().getApplicationContext(), rotationSlot)
-                        : Wallpapers.screensaverImage(getContext().getApplicationContext(), mode, code, day,
-                        now, sunrise, sunset);
+                Context app = getContext().getApplicationContext();
+                if (rotating) {
+                    // Decode a bundled landscape before making any network request. Show it immediately on first entry,
+                    // then let a cached/downloaded online image replace it when the worker returns.
+                    Bitmap fallbackImage = Wallpapers.rotationFallbackImage(app, rotationSlot);
+                    if (fallbackImage != null) {
+                        handler.post(() -> {
+                            if (gen != generation || !running || !key.equals(saverBackgroundRequested)
+                                    || saverBackground != null) {
+                                if (!fallbackImage.isRecycled()) fallbackImage.recycle();
+                                return;
+                            }
+                            saverBackground = fallbackImage;
+                            saverBackgroundKey = key;
+                            invalidate();
+                        });
+                    }
+                    ready = Wallpapers.onlineRotatingImage(app, rotationSlot);
+                } else {
+                    ready = Wallpapers.screensaverImage(app, mode, code, day, now, sunrise, sunset);
+                }
             } catch (RuntimeException | OutOfMemoryError e) {
                 AppLog.w("screensaver background: " + e.getMessage());
             }
+            if (rotating && ready == null) return; // retain the local fallback or the previous landscape
             final Bitmap image = ready;
             handler.post(() -> {
                 if (gen != generation || !running || !key.equals(saverBackgroundRequested)) {
@@ -961,40 +943,8 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     }
 
     private void drawContent(Canvas c) {
-        float cx = w / 2f, x0 = SAVER_LEFT * k;
-        float clockCap = Ui.cap(clockPaint);
-        float clockBase = h - 145 * k;
-        float clockWidth = clockPaint.measureText(clock);
-        float dateScale = fitLineScale(clockWidth, datePaint.measureText(date));
-        c.save();
-        c.scale(dateScale, dateScale, x0, clockBase - clockCap - 20 * k);
-        drawSoftText(c, date, x0, clockBase - clockCap - 20 * k, datePaint);
-        c.restore();
-        drawSoftText(c, clock, x0, clockBase, clockPaint);
-
-        // Weather: current condition on the first line; today's high and low on the second.
-        HomeData.Weather wx = data.weather;
-        if (!Double.isNaN(wx.temp) && Prefs.weather()) {
-            float base = clockBase + 46 * k;
-            String symbol = Symbols.weather(wx.code, wx.isDay);
-            String now = HomeData.degrees(wx.temp);
-            if (wx != rangeWeather || Ui.generation != rangeGeneration || Prefs.version != rangePrefs) {
-                range = HomeData.highLow(wx, "  ");
-                rangeWeather = wx;
-                rangeGeneration = Ui.generation;
-                rangePrefs = Prefs.version;
-            }
-            String condition = HomeData.condition(wx.code, wx.isDay);
-            float symbolSize = 24 * k;
-            float sw = Symbols.width(getContext(), symbol, symbolSize);
-            float x = x0;
-            Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(weatherPaint), symbolSize, 0xE6FFFFFF);
-            x += sw + 18 * k;
-            drawSoftText(c, now, x, base, weatherPaint);
-            x += weatherPaint.measureText(now + "  ");
-            drawSoftText(c, condition, x, base, weatherDim);
-            drawSoftText(c, range, x0, base + 34 * k, weatherDim);
-        }
+        float cx = w / 2f;
+        drawClockAndWeather(c, false);
 
         // Prices near the bottom edge: small white logo + value, all four on one line.
         float cap = Ui.cap(quotePaint), spacing = 56 * k, gap = 10 * k;
@@ -1025,6 +975,46 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
                 staleGeneration = Ui.generation;
             }
             c.drawText(staleLine, cx, base + 38 * k, stalePaint);
+        }
+    }
+
+    /** Shared date, clock and two-line weather block for every screensaver background. */
+    private void drawClockAndWeather(Canvas c, boolean photoClock) {
+        float left = SAVER_LEFT * k;
+        HomeData.Weather wx = data.weather;
+        if (!Double.isNaN(wx.temp) && Prefs.weather()) {
+            String temp = HomeData.degrees(wx.temp), condition = HomeData.condition(wx.code, wx.isDay);
+            if (wx != rangeWeather || Ui.generation != rangeGeneration || Prefs.version != rangePrefs) {
+                range = HomeData.highLow(wx, "  ");
+                rangeWeather = wx;
+                rangeGeneration = Ui.generation;
+                rangePrefs = Prefs.version;
+            }
+            String symbol = Symbols.weather(wx.code, wx.isDay);
+            float size = 22.5f * k, sw = Symbols.width(getContext(), symbol, size);
+            Symbols.draw(getContext(), c, symbol, left + sw / 2,
+                    SAVER_WEATHER_BASE * k - Ui.halfCap(cornerDate), size, 0xF2FFFFFF);
+            float x = left + sw + 15 * k;
+            drawSoftText(c, temp, x, SAVER_WEATHER_BASE * k, cornerDate);
+            x += cornerDate.measureText(temp + "  ");
+            drawSoftText(c, condition, x, SAVER_WEATHER_BASE * k, cornerDate);
+            drawSoftText(c, range, left, (SAVER_WEATHER_BASE + 34) * k, cornerDate);
+        }
+
+        float dateScale = fitLineScale(cornerClock.measureText(clock), cornerDate.measureText(date));
+        c.save();
+        c.scale(dateScale, dateScale, left, SAVER_DATE_BASE * k);
+        drawSoftText(c, date, left, SAVER_DATE_BASE * k, cornerDate);
+        c.restore();
+
+        Glass g = photoClock ? glass : null;
+        if (g != null && glassShader != null) {
+            shadowPaint.setAlpha(255);
+            c.drawBitmap(g.shadow, g.x, g.y + 2 * k, shadowPaint);
+        } else {
+            Rect ink = new Rect();
+            cornerClock.getTextBounds(clock, 0, clock.length(), ink);
+            drawSoftText(c, clock, left - ink.left, SAVER_CLOCK_TOP * k - ink.top, cornerClock);
         }
     }
 }

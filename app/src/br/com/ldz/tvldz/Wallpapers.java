@@ -45,8 +45,18 @@ final class Wallpapers {
 
     /** Full-size image for the screensaver; network work is always called from its worker thread. */
     static Bitmap rotatingImage(Context context, long slot) {
-        Bitmap bitmap = OnlineLandscapes.image(context, slot);
+        Bitmap bitmap = onlineRotatingImage(context, slot);
         if (bitmap != null) return bitmap;
+        return rotationFallbackImage(context, slot);
+    }
+
+    /** Online image only; screensaver uses this after displaying a local fallback. */
+    static Bitmap onlineRotatingImage(Context context, long slot) {
+        return OnlineLandscapes.image(context, slot);
+    }
+
+    /** Immediate bundled fallback, independent of network or the online catalog. */
+    static Bitmap rotationFallbackImage(Context context, long slot) {
         String[] fallback = {"sunset", "forest", "snow", "beach"};
         Bitmap local = bundledImage(context, fallback[(int) Math.floorMod(slot, fallback.length)]);
         return local != null ? local : bundledImage(context, "sunset");
@@ -345,3 +355,4 @@ final class Wallpapers {
         return (Math.max(0, Math.min(255, Math.round(255 * alpha))) << 24) | (color & 0x00FFFFFF);
     }
 }
+

@@ -1,3 +1,7 @@
+## 2.3.4
+- Mantém o mesmo relógio ampliado, data e clima em todos os fundos da tela de descanso.
+- Exibe uma paisagem local imediatamente em “Alternar paisagens”, enquanto a primeira imagem online carrega; mantém o fundo local se a busca falhar.
+
 ## 2.3.3
 - Aumenta 1,5× o relógio, a data e as informações do clima na tela de descanso.
 - Divide o clima em condição atual na primeira linha e máxima/mínima na linha seguinte.
