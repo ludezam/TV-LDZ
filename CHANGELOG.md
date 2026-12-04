@@ -1,3 +1,8 @@
+## 2.3.5
+- Alterna para uma nova paisagem local em cada intervalo da tela de descanso, mesmo se a busca online falhar.
+- Evita repetir imagens visualmente iguais quando o catálogo traz cópias com títulos diferentes.
+- Mantém a imagem online quando disponível e preserva o relógio, a data e o clima no layout atual.
+
 ## 2.3.4
 - Mantém o mesmo relógio ampliado, data e clima em todos os fundos da tela de descanso.
 - Exibe uma paisagem local imediatamente em “Alternar paisagens”, enquanto a primeira imagem online carrega; mantém o fundo local se a busca falhar.
