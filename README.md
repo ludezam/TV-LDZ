@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.4** · pacote final `br.com.ldz.tvldz`.
+**Versão atual: 2.3.5** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
@@ -10,11 +10,12 @@ Baixe **`TV-LDZ.apk`** na [release mais recente](https://github.com/ludezam/TV-L
 
 ### Compatibilidade de instalações anteriores
 
-A versão 2.3.4 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.3. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
+A versão 2.3.5 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.4. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
+
 ## Recursos
 
 - Home personalizável com fundos locais, clima e horário, fotos do Controle LDZ e paisagens online; fallback local durante carregamentos e renovação diária do catálogo.
-- Tela de descanso com relógio, data e clima no mesmo layout em todos os fundos; paisagem local visível enquanto a primeira imagem online carrega.
+- Tela de descanso com relógio, data e clima no mesmo layout em todos os fundos; alterna paisagens locais em cada intervalo enquanto imagens online carregam e evita repetição visual consecutiva.
 - Opções de aparência e perfil **TV LDZ Fast**.
 - Ajustes por categorias, widgets de métricas locais de RAM, armazenamento e CPU, e cards para baixar apps LDZ separados.
 - Atualizações verificadas pelo `update.json` público, com tamanho, SHA-256, identificador do pacote e confirmação final do Android.
@@ -41,7 +42,3 @@ O manifesto `update.json` na raiz publica a versão do pacote final. Ele deve se
 - Paisagens, ilustrações do clima e identidade visual: criadas com IA pelo autor desta versão.
 - Fontes e ícones de terceiros: veja [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 - Apps separados: [Controle LDZ](https://github.com/ludezam/Controle-LDZ), [Quadro LDZ](https://github.com/ludezam/Quadro-LDZ) e [Tempo LDZ](https://github.com/ludezam/tempoLDZ).
-
-
-
-
