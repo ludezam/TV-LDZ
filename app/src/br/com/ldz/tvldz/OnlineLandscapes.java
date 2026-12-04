@@ -32,6 +32,8 @@ final class OnlineLandscapes {
     private static final String PREFS = "online_landscapes";
     private static final String CATALOG_KEY = "catalog";
     private static final String PREVIOUS_CATALOG_KEY = "previous_catalog";
+    private static final String LAST_SELECTED_KEY = "last_selected_id";
+    private static final String LAST_FINGERPRINT_KEY = "last_visual_fingerprint";
     private static final String FETCHED_KEY = "fetched_at";
     private static final String CATALOG_REVISION_KEY = "catalog_revision";
     private static final String RETRY_AFTER_KEY = "retry_after";
@@ -64,6 +66,8 @@ final class OnlineLandscapes {
             long now = System.currentTimeMillis();
             List<Photo> current = parse(prefs.getString(CATALOG_KEY, ""));
             List<Photo> previous = parse(prefs.getString(PREVIOUS_CATALOG_KEY, ""));
+            String lastSelected = prefs.getString(LAST_SELECTED_KEY, "");
+            String lastFingerprint = prefs.getString(LAST_FINGERPRINT_KEY, "");
             long fetched = prefs.getLong(FETCHED_KEY, 0);
             boolean expired = current.isEmpty() || fetched <= 0 || now < fetched
                     || now - fetched >= CATALOG_TTL_MS || prefs.getInt(CATALOG_REVISION_KEY, 0) != CATALOG_REVISION;
@@ -71,7 +75,7 @@ final class OnlineLandscapes {
                 java.util.Set<String> excluded = new java.util.HashSet<>(lowResolutionIds(app));
                 for (Photo p : current) excluded.add(p.id);
                 List<Photo> fresh = fetchCatalog(excluded);
-                Bitmap ready = usableImage(app, fresh, slot, true);
+                Bitmap ready = usableImage(app, fresh, slot, true, lastSelected, lastFingerprint);
                 if (ready != null) {
                     // Promote only when at least one eligible new photo is actually usable.
                     android.content.SharedPreferences.Editor edit = prefs.edit()
@@ -86,13 +90,14 @@ final class OnlineLandscapes {
                 prefs.edit().putLong(RETRY_AFTER_KEY, System.currentTimeMillis() + RETRY_DELAY_MS).apply();
                 AppLog.w("online landscape refresh: retaining cached fallback; retry in 15 min");
             }
-            Bitmap result = usableImage(app, current, slot, !expired);
-            if (result == null) result = usableImage(app, previous, slot, false);
+            Bitmap result = usableImage(app, current, slot, !expired, lastSelected, lastFingerprint);
+            if (result == null) result = usableImage(app, previous, slot, false, lastSelected, lastFingerprint);
             return result; // caller uses bundled fallback if no cached image is available
         }
     }
 
-    private static Bitmap usableImage(Context app, List<Photo> photos, long slot, boolean allowDownload) {
+    private static Bitmap usableImage(Context app, List<Photo> photos, long slot, boolean allowDownload,
+                                      String lastSelected, String lastFingerprint) {
         if (photos.isEmpty()) return null;
         int start = Math.floorMod(slot, photos.size());
         java.util.Set<String> lowResolution = lowResolutionIds(app);
@@ -100,6 +105,7 @@ final class OnlineLandscapes {
         for (int offset = 0; offset < photos.size(); offset++) {
             int index = (start + offset) % photos.size();
             Photo selected = photos.get(index);
+            if (selected.id.equals(lastSelected)) continue;
             if (lowResolution.contains(selected.id)) continue;
             File file = cachedFile(app, selected);
             if (!file.isFile()) {
@@ -112,7 +118,18 @@ final class OnlineLandscapes {
                 file.delete();
                 continue;
             }
+            String fingerprint = visualFingerprint(bitmap);
+            if (!fingerprint.isEmpty() && fingerprint.equals(lastFingerprint)) {
+                AppLog.w("online landscape skipped duplicate image: " + shortId(selected.id) + " slot=" + slot);
+                bitmap.recycle();
+                continue;
+            }
             file.setLastModified(System.currentTimeMillis());
+            AppLog.w("online landscape selected: " + shortId(selected.id) + " slot=" + slot
+                    + " catalog=" + photos.size() + " cached=" + file.length() + " bytes");
+            app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
+                    .putString(LAST_SELECTED_KEY, selected.id)
+                    .putString(LAST_FINGERPRINT_KEY, fingerprint).apply();
             if (allowDownload && !downloadCoolingDown(app)) prefetchNext(app, photos, index + 1L);
             return bitmap;
         }
@@ -317,7 +334,31 @@ final class OnlineLandscapes {
     }
 
     private static String shortId(String id) {
-        return id == null ? "?" : id.substring(0, Math.min(8, id.length()));
+        if (id == null) return "?";
+        String hash = safeName(id);
+        return hash.substring(0, Math.min(8, hash.length()));
+    }
+
+    /** A tiny pixel fingerprint avoids showing duplicate copies of the same photo under different Commons titles. */
+    private static String visualFingerprint(Bitmap bitmap) {
+        try {
+            MessageDigest digest = MessageDigest.getInstance("SHA-256");
+            int width = bitmap.getWidth(), height = bitmap.getHeight();
+            for (int y = 0; y < 12; y++) for (int x = 0; x < 24; x++) {
+                int pixel = bitmap.getPixel(Math.min(width - 1, (2 * x + 1) * width / 48),
+                        Math.min(height - 1, (2 * y + 1) * height / 24));
+                digest.update((byte) ((pixel >> 19) & 0x1F));
+                digest.update((byte) ((pixel >> 11) & 0x1F));
+                digest.update((byte) ((pixel >> 3) & 0x1F));
+            }
+            byte[] bytes = digest.digest();
+            StringBuilder out = new StringBuilder(bytes.length * 2);
+            for (byte value : bytes) out.append(String.format(Locale.ROOT, "%02x", value & 255));
+            return out.toString();
+        } catch (Exception e) {
+            AppLog.w("landscape fingerprint: " + e.getMessage());
+            return "";
+        }
     }
 
     private static boolean download(Context context, Photo photo, File target) {
@@ -568,3 +609,4 @@ final class OnlineLandscapes {
         }
     }
 }
+
