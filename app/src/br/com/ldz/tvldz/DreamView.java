@@ -904,18 +904,21 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
             try {
                 Context app = getContext().getApplicationContext();
                 if (rotating) {
-                    // Decode a bundled landscape before making any network request. Show it immediately on first entry,
-                    // then let a cached/downloaded online image replace it when the worker returns.
+                    // Decode a bundled landscape before making any network request. Show a fresh local image at
+                    // every interval, then let a cached/downloaded online image replace it when available.
                     Bitmap fallbackImage = Wallpapers.rotationFallbackImage(app, rotationSlot);
                     if (fallbackImage != null) {
                         handler.post(() -> {
                             if (gen != generation || !running || !key.equals(saverBackgroundRequested)
-                                    || saverBackground != null) {
+                                    ) {
                                 if (!fallbackImage.isRecycled()) fallbackImage.recycle();
                                 return;
                             }
+                            Bitmap old = saverBackground;
                             saverBackground = fallbackImage;
                             saverBackgroundKey = key;
+                            if (old != null && old != fallbackImage && !old.isRecycled()) old.recycle();
+                            AppLog.w("screensaver landscape fallback: local slot=" + rotationSlot);
                             invalidate();
                         });
                     }
