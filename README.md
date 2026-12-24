@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.6** · pacote final `br.com.ldz.tvldz`.
+**Versão atual: 2.3.7** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
@@ -10,7 +10,7 @@ Baixe **`TV-LDZ.apk`** na [release mais recente](https://github.com/ludezam/TV-L
 
 ### Compatibilidade de instalações anteriores
 
-A versão 2.3.6 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.4. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
+A versão 2.3.7 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.4. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
 
 ## Recursos
 
@@ -34,7 +34,7 @@ A versão 2.3.6 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.
 
 ## Código-fonte e compilação
 
-`app/` contém o pacote final `br.com.ldz.tvldz`; `transition/app/` contém a variante de migração `io.freemytv`. Os scripts `build.sh` compilam sem Gradle usando JDK 17 e Android SDK (API 34 e build-tools 34+). O build final exige `TVLDZ_KEYSTORE` e `TVLDZ_KEYSTORE_PASS`; o build de transição exige `FREEMYTV_KEYSTORE` e `FREEMYTV_KEYSTORE_PASS`. As chaves ficam fora do repositório e não há senha padrão embutida nos scripts. Veja [`docs/migration-2.3.1.md`](docs/migration-2.3.1.md) e [`docs/update-manifests.md`](docs/update-manifests.md).
+`app/` contém o pacote final `br.com.ldz.tvldz`; `transition/app/` contém a variante de migração `io.freemytv`. Use `./build.sh --release` para gerar o APK público com os fundos personalizados habilitados. Os scripts `build.sh` compilam sem Gradle usando JDK 17 e Android SDK (API 34 e build-tools 34+). O build final exige `TVLDZ_KEYSTORE` e `TVLDZ_KEYSTORE_PASS`; o build de transição exige `FREEMYTV_KEYSTORE` e `FREEMYTV_KEYSTORE_PASS`. As chaves ficam fora do repositório e não há senha padrão embutida nos scripts. Veja [`docs/migration-2.3.1.md`](docs/migration-2.3.1.md) e [`docs/update-manifests.md`](docs/update-manifests.md).
 
 O manifesto `update.json` na raiz publica a versão do pacote final. Ele deve ser sincronizado com cada release; os cards de Controle LDZ, Quadro LDZ e Tempo LDZ consultam os manifestos dos respectivos projetos. Os APKs são distribuídos separadamente.
 

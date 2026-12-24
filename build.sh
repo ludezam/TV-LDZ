@@ -3,17 +3,22 @@
 # Needs a JDK (17+) and the Android SDK command-line tools (build-tools 34+, platform android-34). See README.md.
 #   ./build.sh             with config.properties (your city)
 #   ./build.sh --generic   without it, as the APK on GitHub's releases: no key, and the TV's time zone gives the city
-#   ./build.sh --generic --custom   personal clock and dock layout, with background service selection
+#   ./build.sh --release  public APK with personalized layout and background selection
+#   ./build.sh --custom   personal clock and dock layout, with background selection
 set -euo pipefail
 cd "$(dirname "$0")"
 GENERIC=false
 CUSTOM_SKIN=false
+RELEASE=false
 MIGRATION_EXPORT=false
 for arg in "$@"; do
+  [ "$arg" = "--release" ] && RELEASE=true
   [ "$arg" = "--generic" ] && GENERIC=true
   [ "$arg" = "--custom" ] && CUSTOM_SKIN=true
   [ "$arg" = "--migration-export" ] && MIGRATION_EXPORT=true
 done
+
+if $RELEASE; then GENERIC=true; CUSTOM_SKIN=true; fi
 
 # --- Tools
 SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
@@ -154,6 +159,17 @@ if command -v zip >/dev/null; then (cd out && zip -qj base.apk classes.dex)
 else "${JAVA_HOME:+$JAVA_HOME/bin/}jar" --update --file out/base.apk -C out classes.dex; fi # Git Bash has no zip
 "$BT/zipalign" -f -p 4 out/base.apk out/aligned.apk
 
+# A public release must contain every bundled landscape, including weather backgrounds.
+if $RELEASE; then
+  "${JAVA_HOME:+$JAVA_HOME/bin/}jar" tf out/base.apk | tr -d '\r' > out/apk-entries.txt
+  for name in sunset forest snow beach; do
+    grep -Fxq "assets/wallpapers/$name.webp" out/apk-entries.txt || { echo "Missing wallpaper: $name" >&2; exit 1; }
+  done
+  while IFS= read -r file; do
+    entry="$(printf '%s' "$file" | sed 's#^app/##')"
+    grep -Fxq "$entry" out/apk-entries.txt || { echo "Missing asset: $entry" >&2; exit 1; }
+  done < <(find app/assets/wallpapers -type f -name '*.webp')
+fi
 # Sign with the private key assigned only to br.com.ldz.tvldz. Never generate a fallback signing identity.
 : "${TVLDZ_KEYSTORE:?Set TVLDZ_KEYSTORE to the private TV LDZ keystore}"
 : "${TVLDZ_KEYSTORE_PASS:?Set TVLDZ_KEYSTORE_PASS from the private password file}"

@@ -1,3 +1,7 @@
+## 2.3.7
+- Corrige o perfil do APK público para exibir os fundos personalizados na tela inicial e no descanso.
+- Mantém a limpeza pelo Home e a Proteção da TV. Valida os fundos empacotados no build de release.
+
 ## 2.3.6
 - Adiciona limpeza de memória ao pressionar Home duas vezes rapidamente, usando o ADB autorizado e preservando componentes protegidos.
 - Permite adicionar ou remover a Proteção da TV nos botões do topo quando o app do fabricante está disponível.
