@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV protection",
+ "Memory cleanup completed.": "Memory cleanup completed.",
+ "No running apps to close.": "No running apps to close.",
+ "Memory cleanup needs TV debugging to be available.": "Memory cleanup needs TV debugging to be available.",
+
  ", selected": ", selected",
  ". In use": ". In use",
  "24h change": "24h change",

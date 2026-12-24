@@ -1,4 +1,9 @@
 {
+ "TV protection": "Perlindungan TV",
+ "Memory cleanup completed.": "Pembersihan memori selesai.",
+ "No running apps to close.": "Tidak ada aplikasi berjalan untuk ditutup.",
+ "Memory cleanup needs TV debugging to be available.": "Pembersihan memerlukan debug TV.",
+
  ", selected": ", dipilih",
  ". In use": ". Digunakan",
  "24h change": "perubahan 24 jam",

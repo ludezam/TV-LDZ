@@ -248,10 +248,25 @@ final class HomeApps {
 
     // MARK: - Top buttons (the round ones at the top right)
 
-    static final String TOP_LIVE = "live", TOP_INPUTS = "inputs", TOP_SETTINGS = "settings", TOP_WIFI = "wifi";
+    static final String TOP_LIVE = "live", TOP_INPUTS = "inputs", TOP_SETTINGS = "settings", TOP_WIFI = "wifi",
+            TOP_GUARD = "guard";
     static final List<String> TOP_DEFAULT = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS));
-    private static final List<String> TOP_AVAILABLE = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_WIFI));
+    private static final List<String> TOP_AVAILABLE = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_WIFI, TOP_GUARD));
     static final int MAX_TOP = TOP_AVAILABLE.size();
+
+    /** The TV maker's cleaner, when it exposes a launchable activity. */
+    private static String guardPackage(Context c) {
+        PackageManager pm = c.getPackageManager();
+        for (String pkg : new String[] {"com.tcl.guard", "com.homwee.chtvmanager"}) {
+            if (launchIntent(pm, pkg) != null) return pkg;
+        }
+        return null;
+    }
+
+    static boolean knownStreamingApp(String pkg) {
+        for (String[] app : SHELF) if (app[2].equals(pkg)) return true;
+        return false;
+    }
 
     /** The keys of the top buttons, in order (Settings > Top Buttons; by default Live TV, HDMI Inputs, Settings). */
     static List<String> topButtonKeys() {
@@ -265,7 +280,10 @@ final class HomeApps {
     /** The top buttons, ready to draw (0 to 3 of them). */
     static List<Item> topButtons(Context context) {
         List<Item> items = new ArrayList<>();
-        for (String key : topButtonKeys()) items.add(topButton(key, context));
+        for (String key : topButtonKeys()) {
+            if (TOP_GUARD.equals(key) && guardPackage(context) == null) continue;
+            items.add(topButton(key, context));
+        }
         return items;
     }
 
@@ -277,6 +295,11 @@ final class HomeApps {
                 Item it = action(DEVICE, TOP_WIFI, Ui.tr("Wi-Fi"), "");
                 it.intent = new Intent(Settings.ACTION_WIFI_SETTINGS);
                 it.connected = wifiConnected(context);
+                return it;
+            }
+            case TOP_GUARD: {
+                Item it = action(APP, TOP_GUARD, Ui.tr("TV protection"), "sparkles");
+                it.pkg = guardPackage(context);
                 return it;
             }
             default: return action(SETTINGS, TOP_SETTINGS, Ui.tr("light|Settings"), "settings");
@@ -300,7 +323,10 @@ final class HomeApps {
     /** What can go in the top buttons, as {key, name}. */
     static List<String[]> topCandidates(Context c) {
         List<String[]> out = new ArrayList<>();
-        for (String key : TOP_AVAILABLE) out.add(new String[] {key, topButton(key, c).label});
+        for (String key : TOP_AVAILABLE) {
+            if (TOP_GUARD.equals(key) && guardPackage(c) == null) continue;
+            out.add(new String[] {key, topButton(key, c).label});
+        }
         return out;
     }
 

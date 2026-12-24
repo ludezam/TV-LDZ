@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV 보호",
+ "Memory cleanup completed.": "메모리 정리가 완료되었습니다.",
+ "No running apps to close.": "종료할 실행 중인 앱이 없습니다.",
+ "Memory cleanup needs TV debugging to be available.": "정리하려면 TV 디버깅이 필요합니다.",
+
  ", selected": ", 선택됨",
  ". In use": ". 사용 중",
  "24h change": "24시간 변동",

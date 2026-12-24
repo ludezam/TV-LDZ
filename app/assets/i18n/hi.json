@@ -1,4 +1,9 @@
 {
+ "TV protection": "टीवी सुरक्षा",
+ "Memory cleanup completed.": "मेमोरी की सफ़ाई पूरी हुई।",
+ "No running apps to close.": "बंद करने के लिए कोई चालू ऐप नहीं है।",
+ "Memory cleanup needs TV debugging to be available.": "सफ़ाई के लिए टीवी डिबगिंग आवश्यक है।",
+
  ", selected": ", चुना गया",
  ". In use": ". इस्तेमाल में",
  "24h change": "24 घंटे का बदलाव",

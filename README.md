@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.5** · pacote final `br.com.ldz.tvldz`.
+**Versão atual: 2.3.6** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
@@ -10,13 +10,15 @@ Baixe **`TV-LDZ.apk`** na [release mais recente](https://github.com/ludezam/TV-L
 
 ### Compatibilidade de instalações anteriores
 
-A versão 2.3.5 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.4. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
+A versão 2.3.6 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.4. Instalações do pacote final podem atualizar diretamente. A variante de transição para o pacote antigo `io.freemytv` foi distribuída na release 2.3.1; a importação de dados não aparece mais nos ajustes da versão 2.3.2.
 
 ## Recursos
 
 - Home personalizável com fundos locais, clima e horário, fotos do Controle LDZ e paisagens online; fallback local durante carregamentos e renovação diária do catálogo.
 - Tela de descanso com relógio, data e clima no mesmo layout em todos os fundos; alterna paisagens locais em cada intervalo enquanto imagens online carregam e evita repetição visual consecutiva.
 - Opções de aparência e perfil **TV LDZ Fast**.
+- Dois acionamentos rápidos de Home solicitam a limpeza de memória pelo ADB interno. O TV LDZ preserva seus processos, a tela inicial e componentes protegidos da TV. A limpeza fecha apps de usuário em execução e apps de streaming conhecidos, podendo interromper a reprodução. É necessário que a depuração da TV esteja disponível e autorizada.
+- Em **Ajustes → Início → Botões do Topo**, é possível adicionar ou remover **Proteção da TV** quando o app de limpeza da TCL ou Philco está instalado e pode ser aberto.
 - Ajustes por categorias, widgets de métricas locais de RAM, armazenamento e CPU, e cards para baixar apps LDZ separados.
 - Atualizações verificadas pelo `update.json` público, com tamanho, SHA-256, identificador do pacote e confirmação final do Android.
 

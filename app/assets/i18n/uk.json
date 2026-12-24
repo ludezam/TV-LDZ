@@ -1,4 +1,9 @@
 {
+ "TV protection": "Захист ТВ",
+ "Memory cleanup completed.": "Очищення пам’яті завершено.",
+ "No running apps to close.": "Немає запущених застосунків для закриття.",
+ "Memory cleanup needs TV debugging to be available.": "Для очищення потрібне налагодження ТВ.",
+
  ", selected": ", вибрано",
  ". In use": ". Використовується",
  "24h change": "зміна за 24 год",

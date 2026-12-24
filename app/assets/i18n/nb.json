@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV-beskyttelse",
+ "Memory cleanup completed.": "Minneopprydding fullført.",
+ "No running apps to close.": "Ingen aktive apper å lukke.",
+ "Memory cleanup needs TV debugging to be available.": "Opprydding krever feilsøking på TV-en.",
+
  ", selected": ", valgt",
  ". In use": ". I bruk",
  "24h change": "endring siste 24 t",

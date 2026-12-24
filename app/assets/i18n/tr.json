@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV koruması",
+ "Memory cleanup completed.": "Bellek temizliği tamamlandı.",
+ "No running apps to close.": "Kapatılacak çalışan uygulama yok.",
+ "Memory cleanup needs TV debugging to be available.": "Temizlik için TV hata ayıklaması gerekli.",
+
  ", selected": ", seçili",
  ". In use": ". Kullanımda",
  "24h change": "24 saatlik değişim",

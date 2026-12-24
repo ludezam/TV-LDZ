@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV-beveiliging",
+ "Memory cleanup completed.": "Geheugen opgeschoond.",
+ "No running apps to close.": "Geen actieve apps om te sluiten.",
+ "Memory cleanup needs TV debugging to be available.": "Opschonen vereist foutopsporing op de tv.",
+
  ", selected": ", geselecteerd",
  ". In use": ". In gebruik",
  "24h change": "verandering in 24 u",

@@ -26,6 +26,7 @@ public class HomeActivity extends Activity {
     /** Opens All Apps (a remote's All Apps button, RemoteKeys). */
     static final String EXTRA_ALL_APPS = "br.com.ldz.tvldz.ALL_APPS";
     private HomeView home;
+    private long lastHomePress;
     private static HomeActivity active;
     private int prefsVersion = Prefs.version;   // settings changed while we were away: start over
     private final Object frameLock = new Object();
@@ -45,6 +46,7 @@ public class HomeActivity extends Activity {
 
     @Override protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if (isHomeIntent(getIntent())) lastHomePress = SystemClock.elapsedRealtime();
         active = this;
         Watchdog.install(this);
         SleepTimer.listen(this);
@@ -107,8 +109,23 @@ public class HomeActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (home == null) return;
+        if (isHomeIntent(intent)) {
+            long now = SystemClock.elapsedRealtime();
+            long elapsed = now - lastHomePress;
+            // Ignore duplicate deliveries and require two distinct Home launches.
+            if (lastHomePress != 0 && elapsed < 200) return;
+            if (lastHomePress != 0 && elapsed <= 750) {
+                lastHomePress = 0;
+                ModeJob.schedule(this, ModeJob.CLEAN_MEMORY, "", 0);
+            } else lastHomePress = now;
+        } else lastHomePress = 0;
         if (intent.getBooleanExtra(EXTRA_ALL_APPS, false)) home.showAllApps();
         else home.reset(true);
+    }
+
+    private static boolean isHomeIntent(Intent intent) {
+        return intent != null && Intent.ACTION_MAIN.equals(intent.getAction())
+                && intent.hasCategory(Intent.CATEGORY_HOME) && !intent.getBooleanExtra(EXTRA_ALL_APPS, false);
     }
 
     /** The remote provider shares :home so settings changes can redraw the active TV screen immediately. */

@@ -1,4 +1,9 @@
 {
+ "TV protection": "Protecție TV",
+ "Memory cleanup completed.": "Curățarea memoriei s-a încheiat.",
+ "No running apps to close.": "Nicio aplicație activă de închis.",
+ "Memory cleanup needs TV debugging to be available.": "Curățarea necesită depanarea TV.",
+
  ", selected": ", selectat",
  ". In use": ". În uz",
  "24h change": "variație în 24 h",

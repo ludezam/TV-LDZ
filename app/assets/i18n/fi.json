@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV-suojaus",
+ "Memory cleanup completed.": "Muistin siivous valmis.",
+ "No running apps to close.": "Ei suljettavia käynnissä olevia sovelluksia.",
+ "Memory cleanup needs TV debugging to be available.": "Siivous vaatii TV:n virheenkorjauksen.",
+
  ", selected": ", valittu",
  ". In use": ". Käytössä",
  "24h change": "muutos 24 h",

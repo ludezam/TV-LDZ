@@ -1,4 +1,9 @@
 {
+ "TV protection": "Proteção da TV",
+ "Memory cleanup completed.": "Limpeza de memória concluída.",
+ "No running apps to close.": "Nenhum app em execução para fechar.",
+ "Memory cleanup needs TV debugging to be available.": "A limpeza precisa da depuração da TV disponível.",
+
  ", selected": ", escolhido",
  ". In use": ". Em uso",
  "24h change": "variação em 24 h",

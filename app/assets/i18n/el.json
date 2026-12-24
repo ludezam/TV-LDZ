@@ -1,4 +1,9 @@
 {
+ "TV protection": "Προστασία TV",
+ "Memory cleanup completed.": "Η εκκαθάριση μνήμης ολοκληρώθηκε.",
+ "No running apps to close.": "Δεν υπάρχουν εφαρμογές για κλείσιμο.",
+ "Memory cleanup needs TV debugging to be available.": "Απαιτείται εντοπισμός σφαλμάτων TV.",
+
  ", selected": ", επιλεγμένο",
  ". In use": ". Σε χρήση",
  "24h change": "μεταβολή 24 ωρών",

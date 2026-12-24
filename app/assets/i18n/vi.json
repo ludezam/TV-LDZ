@@ -1,4 +1,9 @@
 {
+ "TV protection": "Bảo vệ TV",
+ "Memory cleanup completed.": "Đã dọn bộ nhớ.",
+ "No running apps to close.": "Không có ứng dụng đang chạy để đóng.",
+ "Memory cleanup needs TV debugging to be available.": "Cần bật gỡ lỗi TV để dọn dẹp.",
+
  ", selected": ", đã chọn",
  ". In use": ". Đang dùng",
  "24h change": "thay đổi 24 giờ",

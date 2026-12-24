@@ -1,4 +1,9 @@
 {
+ "TV protection": "การป้องกันทีวี",
+ "Memory cleanup completed.": "ล้างหน่วยความจำเสร็จแล้ว",
+ "No running apps to close.": "ไม่มีแอปที่ทำงานให้ปิด",
+ "Memory cleanup needs TV debugging to be available.": "การล้างต้องใช้การแก้ไขข้อบกพร่องของทีวี",
+
  ", selected": ", เลือกอยู่",
  ". In use": ". ใช้งานอยู่",
  "24h change": "เปลี่ยนแปลง 24 ชม.",

@@ -1,4 +1,9 @@
 {
+ "TV protection": "Ochrana TV",
+ "Memory cleanup completed.": "Čištění paměti dokončeno.",
+ "No running apps to close.": "Žádné spuštěné aplikace k zavření.",
+ "Memory cleanup needs TV debugging to be available.": "Čištění vyžaduje ladění TV.",
+
  ", selected": ", vybráno",
  ". In use": ". Používá se",
  "24h change": "změna za 24 h",

@@ -1,4 +1,9 @@
 {
+ "TV protection": "テレビ保護",
+ "Memory cleanup completed.": "メモリの整理が完了しました。",
+ "No running apps to close.": "終了するアプリはありません。",
+ "Memory cleanup needs TV debugging to be available.": "整理にはテレビのデバッグが必要です。",
+
  ", selected": "、選択中",
  ". In use": "。使用中",
  "24h change": "24時間の変動",

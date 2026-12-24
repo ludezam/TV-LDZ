@@ -1,4 +1,9 @@
 {
+ "TV protection": "电视保护",
+ "Memory cleanup completed.": "内存清理完成。",
+ "No running apps to close.": "没有正在运行的应用需要关闭。",
+ "Memory cleanup needs TV debugging to be available.": "清理需要启用电视调试。",
+
  ", selected": "，已选择",
  ". In use": "。使用中",
  "24h change": "24 小时涨跌",

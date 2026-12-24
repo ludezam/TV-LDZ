@@ -201,6 +201,11 @@ final class HomeMode {
                 && !CORE.matcher(pkg).matches() && !FACTORY.matcher(pkg).matches();
     }
 
+    /** Protect the same system components during the optional memory cleanup. */
+    static boolean protectedFromCleanup(String pkg) {
+        return !mayTurnOff(pkg) || pkg.equals(PKG);
+    }
+
     /**
      * Of these, the ones the TV still needs, whatever they look like: the software under its inputs (they ask for
      * TV_INPUT_HARDWARE; off, HDMI shows "No signal" and only a full restore brought it back, CleanYourTV #321), and

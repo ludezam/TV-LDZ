@@ -1,3 +1,7 @@
+## 2.3.6
+- Adiciona limpeza de memória ao pressionar Home duas vezes rapidamente, usando o ADB autorizado e preservando componentes protegidos.
+- Permite adicionar ou remover a Proteção da TV nos botões do topo quando o app do fabricante está disponível.
+
 ## 2.3.5
 - Alterna para uma nova paisagem local em cada intervalo da tela de descanso, mesmo se a busca online falhar.
 - Evita repetir imagens visualmente iguais quando o catálogo traz cópias com títulos diferentes.

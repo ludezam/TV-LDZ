@@ -1,4 +1,9 @@
 {
+ "TV protection": "TV-skydd",
+ "Memory cleanup completed.": "Minnesrensningen är klar.",
+ "No running apps to close.": "Inga aktiva appar att stänga.",
+ "Memory cleanup needs TV debugging to be available.": "Rensning kräver felsökning på TV:n.",
+
  ", selected": ", vald",
  ". In use": ". Används",
  "24h change": "förändring 24 h",
