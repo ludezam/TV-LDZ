@@ -4560,4 +4560,3 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 | (Math.round(ag + (bg - ag) * f) << 8) | Math.round(ab + (bb - ab) * f);
     }
 }
-

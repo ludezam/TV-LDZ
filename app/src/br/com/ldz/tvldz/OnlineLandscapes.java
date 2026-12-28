@@ -609,4 +609,3 @@ final class OnlineLandscapes {
         }
     }
 }
-

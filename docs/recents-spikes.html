@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TV LDZ — Estudos de apps recentes</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101613;color:#edf3eb;font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:36px 24px 64px}
+h1,h2,p{margin:0}h1{font-size:clamp(30px,5vw,54px);letter-spacing:-.055em;line-height:1.08}
+header p{color:#b5c5b7;margin:12px 0 32px;max-width:740px}
+section{margin:0 0 36px;border-top:1px solid #35443a;padding-top:20px}
+.heading{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px}
+h2{font-size:25px;letter-spacing:-.035em}
+.badge{background:#c1e5b0;color:#193220;border-radius:20px;padding:4px 12px;font-size:13px;font-weight:650}
+.desc{color:#b5c5b7;margin-bottom:14px}
+.stage{position:relative;overflow:hidden;aspect-ratio:16/8.2;border-radius:18px;isolation:isolate;perspective:1000px}
+.green{background:radial-gradient(ellipse at 18% 8%,#a8cd65 0%,transparent 42%),radial-gradient(ellipse at 82% 90%,#588a39 0%,transparent 43%),linear-gradient(145deg,#739f40,#a2bc73 44%,#3c742b)}
+.green:before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 12% 85%,#375f29 0%,transparent 38%),radial-gradient(ellipse at 91% 18%,#7da946 0%,transparent 34%);filter:blur(12px)}
+.glass{position:absolute;inset:6% 2%;border-radius:13px;background:linear-gradient(145deg,#e5f0cfaa,#bbd4aa91 65%,#cde1bb9e);border:1px solid #f0f9df80;box-shadow:0 12px 36px #203b2940}
+.blue{background:radial-gradient(ellipse at 60% 90%,#174a84,#102c51 48%,#07172d 90%)}
+.stack{background:radial-gradient(ellipse at 50% 20%,#596775,#283342 55%,#151c27)}
+.window{position:absolute;top:42%;left:50%;width:40%;aspect-ratio:1.65;border:2px solid #a3ada8;border-radius:8px;padding:0;background:#20272d;overflow:hidden;cursor:pointer;box-shadow:0 12px 22px #14251c55;transform-origin:center;transition:transform .26s ease,opacity .26s ease,border-color .2s;display:block;text-align:left;color:white}
+.window.selected{border:3px solid #fff;box-shadow:0 14px 30px #1b302a70}
+.green .window.selected{border-color:#8fd0ff;box-shadow:0 0 0 1px #326a8d,0 15px 28px #23392366}
+.window:focus-visible,button:focus-visible{outline:3px solid #ffdf72;outline-offset:3px}
+.bar{height:12%;min-height:12px;display:flex;align-items:center;gap:5px;background:#e7e9e8;color:#29332f;padding:0 3%;font-size:clamp(6px,1vw,12px);font-weight:650}
+.dots{width:5px;height:5px;border-radius:50%;background:#87938e;box-shadow:8px 0 #87938e,16px 0 #87938e;margin-right:17px;flex:none}
+.mini{height:88%;padding:5%;overflow:hidden;font-size:clamp(7px,1.15vw,14px)}
+.mini strong{display:block;font-size:1.3em;line-height:1.15;margin-bottom:5%}
+.youtube{background:#f7f7f4;color:#252c29}.netflix{background:#151516;color:white}.settings{background:#e6edf4;color:#263a50}.prime{background:#122b41;color:white}.music{background:#20241f;color:white}
+.hero{height:43%;border-radius:4px;margin-bottom:5%;background:linear-gradient(155deg,transparent 49%,#45636c 50% 65%,transparent 66%),linear-gradient(25deg,#334c52 0 28%,transparent 29%),linear-gradient(#9bbab8,#759287 58%,#405b54)}
+.netflix .hero{background:linear-gradient(150deg,transparent 42%,#573b39 43% 60%,transparent 61%),linear-gradient(32deg,#2d252a 0 36%,transparent 37%),linear-gradient(#b68875,#624849)}
+.prime .hero{background:linear-gradient(155deg,transparent 44%,#356478 45% 65%,transparent 66%),linear-gradient(20deg,#284452 0 30%,transparent 31%),linear-gradient(#85b2c7,#4e708b)}
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:4%;height:28%}
+.tiles i{border-radius:3px;background:linear-gradient(140deg,#dd8863,#ad5452)}.tiles i:nth-child(2){background:linear-gradient(140deg,#9bb0bc,#486777)}.tiles i:nth-child(3){background:linear-gradient(140deg,#d2b47e,#876541)}
+.line{height:9%;border-radius:3px;background:#93a9bb66;margin:5% 0;width:88%}
+.line:before{content:"";display:block;width:8%;height:100%;border-radius:3px;background:#718ca8}
+.disc{margin:10% auto;width:36%;aspect-ratio:1;border-radius:50%;background:repeating-radial-gradient(circle,#59765e 0 4px,#354a3c 5px 8px);border:5px solid #74957a}
+.dock{position:absolute;bottom:7%;left:0;right:0;display:flex;align-items:center;justify-content:center;gap:12px}
+.appicon{display:grid;place-items:center;width:clamp(19px,4.5vw,48px);aspect-ratio:1;border-radius:24%;font-weight:750;font-size:clamp(10px,2vw,24px);color:white;border:2px solid transparent;cursor:pointer}
+.appicon.active{border-color:white;box-shadow:0 0 0 2px #30523b}
+.green .appicon.active{border-color:#f8fff4;box-shadow:0 0 0 2px #52794f}
+.selected-name{position:absolute;bottom:1.5%;width:100%;text-align:center;font-size:clamp(9px,1.35vw,15px);font-weight:650}
+.green .selected-name{color:#203524}
+.stack .window{width:43%;border-radius:12px;top:40%}
+.stack .dock{bottom:6%}
+.controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.controls button{background:#26332b;color:#edf3eb;border:1px solid #435449;border-radius:8px;padding:8px 14px;font:inherit;cursor:pointer}
+.controls button:hover{background:#354739}.feedback{color:#b9cabb;font-size:14px}
+.trade{color:#c5d2c6;font-size:15px}.trade b{color:#f2f5ec}
+footer{color:#aab9ac;font-size:14px;border-top:1px solid #35443a;padding-top:18px}
+@media(prefers-reduced-motion:reduce){.window{transition:none}}
+@media(max-width:520px){main{padding:20px 12px}.stage{aspect-ratio:16/10;border-radius:10px}.dock{gap:6px}.bar{font-size:6px}.window{border-width:1px}.window.selected{border-width:2px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Apps recentes na TV</h1><p>Três estudos para o controle remoto. Use as setas de cada estudo para mudar o app em foco. OK simula a retomada. As janelas são ilustrações.</p></header>
+<section data-mode="green">
+<div class="heading"><h2>1. Carrossel verde</h2><span class="badge">Minha sugestão</span></div>
+<p class="desc">Janela central em destaque, vizinhas em perspectiva e painel translúcido sobre o fundo verde.</p>
+<div class="stage green" tabindex="0" aria-label="Carrossel verde"><div class="glass"></div></div>
+<div class="controls"><button data-dir="-1">← Anterior</button><button data-dir="1">Próximo →</button><button data-ok>OK</button><span class="feedback" aria-live="polite"></span></div>
+<p class="trade"><b>Vantagem</b> Mostra a posição e mantém a referência visual que você escolheu. <b>Limite</b> A perspectiva exige cuidado com leitura e desempenho.</p>
+</section>
+<section data-mode="blue">
+<div class="heading"><h2>2. Leque azul</h2></div>
+<p class="desc">Janelas inclinadas em sequência, com fundo escuro e foco bem marcado, inspirado no Windows.</p>
+<div class="stage blue" tabindex="0" aria-label="Leque azul"></div>
+<div class="controls"><button data-dir="-1">← Anterior</button><button data-dir="1">Próximo →</button><button data-ok>OK</button><span class="feedback" aria-live="polite"></span></div>
+<p class="trade"><b>Vantagem</b> Contraste forte e bastante espaço para os apps. <b>Limite</b> As janelas laterais ficam mais estreitas.</p>
+</section>
+<section data-mode="stack">
+<div class="heading"><h2>3. Pilha vertical</h2></div>
+<p class="desc">Cartões sobrepostos com profundidade suave, inspirados no seletor do iPhone.</p>
+<div class="stage stack" tabindex="0" aria-label="Pilha vertical"></div>
+<div class="controls"><button data-dir="-1">← Anterior</button><button data-dir="1">Próximo →</button><button data-ok>OK</button><span class="feedback" aria-live="polite"></span></div>
+<p class="trade"><b>Vantagem</b> Animação simples e cartão central grande. <b>Limite</b> Mostra menos apps ao mesmo tempo.</p>
+</section>
+<footer>Estudos visuais locais. A retomada real e a captura de imagens dependem das permissões e do comportamento do Android da TV.</footer>
+</main>
+<script>
+const apps=[
+ {name:"YouTube",mark:"▶",color:"#e52b29",cls:"youtube",title:"YouTube",body:'<div class="hero"></div><div class="tiles"><i></i><i></i><i></i></div>'},
+ {name:"Netflix",mark:"N",color:"#b70716",cls:"netflix",title:"Netflix",body:'<div class="hero"></div><div class="tiles"><i></i><i></i><i></i></div>'},
+ {name:"Prime Video",mark:"p",color:"#0875a8",cls:"prime",title:"Prime Video",body:'<div class="hero"></div><div class="tiles"><i></i><i></i><i></i></div>'},
+ {name:"Ajustes",mark:"⚙",color:"#627b92",cls:"settings",title:"Ajustes",body:'<div class="line"></div><div class="line"></div><div class="line"></div>'},
+ {name:"Spotify",mark:"≋",color:"#168c45",cls:"music",title:"Spotify",body:'<div class="disc"></div>'}
+];
+document.querySelectorAll("section[data-mode]").forEach(section=>{
+ const mode=section.dataset.mode,stage=section.querySelector(".stage"),feedback=section.querySelector(".feedback");
+ let selected=2;
+ const windows=apps.map((app,i)=>{
+   const b=document.createElement("button");b.className="window";b.setAttribute("aria-label",app.name);
+   b.innerHTML='<div class="bar"><i class="dots"></i>'+app.name+'</div><div class="mini '+app.cls+'"><strong>'+app.title+'</strong>'+app.body+'</div>';
+   b.addEventListener("click",()=>{if(i===selected){open()}else{selected=i;render()}});stage.appendChild(b);return b;
+ });
+ const dock=document.createElement("div");dock.className="dock";stage.appendChild(dock);
+ const icons=apps.map((app,i)=>{
+   const b=document.createElement("button");b.className="appicon";b.style.background=app.color;b.textContent=app.mark;
+   b.setAttribute("aria-label",app.name);b.onclick=()=>{selected=i;render()};dock.appendChild(b);return b;
+ });
+ const name=document.createElement("div");name.className="selected-name";stage.appendChild(name);
+ function render(){
+   windows.forEach((b,i)=>{
+     const d=i-selected,abs=Math.abs(d);
+     b.classList.toggle("selected",d===0);b.setAttribute("aria-pressed",String(d===0));
+     b.style.zIndex=String(10-abs);
+     if(mode==="stack"){
+       b.style.transform='translate(-50%,-50%) translateY('+(-d*22)+'%) scale('+(1-abs*.06)+')';
+       b.style.opacity=abs>2?0:1;
+     } else {
+       const x=d*53,angle=d===0?0:(d>0?-1:1)*(mode==="green"?25:42);
+       b.style.transform='translate(-50%,-50%) translateX('+x+'%) perspective(900px) rotateY('+angle+'deg) scale('+(1-Math.min(abs,3)*.09)+')';
+       b.style.opacity=abs>2?0:1;
+     }
+     b.tabIndex=abs>2?-1:0;b.style.pointerEvents=abs>2?"none":"auto";
+   });
+   icons.forEach((b,i)=>{b.classList.toggle("active",i===selected);b.setAttribute("aria-pressed",String(i===selected))});
+   name.textContent=apps[selected].name;feedback.textContent="";
+ }
+ function move(d){selected=(selected+d+apps.length)%apps.length;render()}
+ function open(){feedback.textContent="Simulação de abertura de "+apps[selected].name+"."}
+ section.querySelectorAll("[data-dir]").forEach(b=>b.onclick=()=>move(Number(b.dataset.dir)));
+ section.querySelector("[data-ok]").onclick=open;
+ section.addEventListener("keydown",e=>{
+   if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();move(e.key==="ArrowLeft"?-1:1)}
+   else if(e.key==="Enter"&&e.target===stage){e.preventDefault();open()}
+ });
+ render();
+});
+</script>
+</body>
+</html>

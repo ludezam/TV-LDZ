@@ -53,12 +53,31 @@ final class Symbols {
     }
 
     static float width(Context c, String name, float pointSize) {
+        if ("recent_apps_ldz".equals(name)) return pointSize * 1.1f;
         Bitmap b = get(c, name);
         return b == null ? 0 : b.getWidth() * pointSize / PX_PER_POINT;
     }
 
     /** Draws centered at (cx, cy) in the given color (lighter, translucent parts of the symbol stay lighter). */
     static void draw(Context c, Canvas canvas, String name, float cx, float cy, float pointSize, int color) {
+        if ("recent_apps_ldz".equals(name)) {
+            synchronized (PAINT) {
+                float s = pointSize;
+                PAINT.setColor(color);
+                PAINT.setStyle(Paint.Style.STROKE);
+                PAINT.setStrokeWidth(s * .075f);
+                PAINT.setStrokeCap(Paint.Cap.BUTT);
+                canvas.drawRect(cx - s * .285f, cy - s * .34f, cx + s * .285f, cy + s * .34f, PAINT);
+                canvas.drawLine(cx - s * .36f, cy - s * .25f, cx - s * .47f, cy - s * .25f, PAINT);
+                canvas.drawLine(cx - s * .47f, cy - s * .25f, cx - s * .47f, cy + s * .25f, PAINT);
+                canvas.drawLine(cx - s * .47f, cy + s * .25f, cx - s * .36f, cy + s * .25f, PAINT);
+                canvas.drawLine(cx + s * .36f, cy - s * .25f, cx + s * .47f, cy - s * .25f, PAINT);
+                canvas.drawLine(cx + s * .47f, cy - s * .25f, cx + s * .47f, cy + s * .25f, PAINT);
+                canvas.drawLine(cx + s * .47f, cy + s * .25f, cx + s * .36f, cy + s * .25f, PAINT);
+                PAINT.setStyle(Paint.Style.FILL);
+            }
+            return;
+        }
         Bitmap b = get(c, name);
         if (b == null) return;
         synchronized (PAINT) {   // card loading (another thread) also draws symbols
@@ -68,6 +87,7 @@ final class Symbols {
 
     /** Scales `pointSize` ahead of time (the layout step, or a background thread), so drawing it is pixel for pixel. */
     static void warm(Context c, String name, float pointSize) {
+        if ("recent_apps_ldz".equals(name)) return;
         Bitmap b = pointSize > 0 ? get(c, name) : null;   // 0 before the first layout
         if (b == null) return;
         int w = px(b.getWidth(), pointSize), h = px(b.getHeight(), pointSize);

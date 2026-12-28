@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão atual: 2.3.7** · pacote final `br.com.ldz.tvldz`.
+**Versão do código: 2.4.3** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 
@@ -18,6 +18,8 @@ A versão 2.3.7 mantém o pacote final `br.com.ldz.tvldz` e a assinatura da 2.3.
 - Tela de descanso com relógio, data e clima no mesmo layout em todos os fundos; alterna paisagens locais em cada intervalo enquanto imagens online carregam e evita repetição visual consecutiva.
 - Opções de aparência e perfil **TV LDZ Fast**.
 - Dois acionamentos rápidos de Home solicitam a limpeza de memória pelo ADB interno. O TV LDZ preserva seus processos, a tela inicial e componentes protegidos da TV. A limpeza fecha apps de usuário em execução e apps de streaming conhecidos, podendo interromper a reprodução. É necessário que a depuração da TV esteja disponível e autorizada.
+- Segure Home por 1 segundo para abrir o carrossel azul-marinho de apps recentes. Use esquerda e direita para navegar e OK para reabrir o app. A lista usa o ADB interno e inclui tarefas recentes que o Android pode ter encerrado em segundo plano. Os cartões usam as artes fornecidas pelos apps. Em TCL com Android 11, o filtro de teclas permanece desligado por incompatibilidade. Use o botão **Apps recentes** em **Ajustes → Início → Botões do Topo** nesses aparelhos.
+- O **Guia rápido** aparece abaixo de **Outros Apps** nos Ajustes e mostra exemplos ilustrados de navegação e personalização.
 - Em **Ajustes → Início → Botões do Topo**, é possível adicionar ou remover **Proteção da TV** quando o app de limpeza da TCL ou Philco está instalado e pode ser aberto.
 - Ajustes por categorias, widgets de métricas locais de RAM, armazenamento e CPU, e cards para baixar apps LDZ separados.
 - Atualizações verificadas pelo `update.json` público, com tamanho, SHA-256, identificador do pacote e confirmação final do Android.

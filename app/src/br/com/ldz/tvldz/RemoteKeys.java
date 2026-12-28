@@ -69,9 +69,7 @@ final class RemoteKeys {
 
     /** The key service is on only where the filter is safe, and while a button opens something (else it has no work). */
     static boolean serviceWanted() {
-        if (!supported() || !FILTER_SAFE) return false;
-        for (int key : Prefs.KEYS) if (!Prefs.keyApp(key).isEmpty()) return true;
-        return false;
+        return FILTER_SAFE;
     }
 
     private static boolean is(String maker) {

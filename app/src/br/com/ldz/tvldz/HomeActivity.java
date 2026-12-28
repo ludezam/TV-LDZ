@@ -25,6 +25,7 @@ import java.util.ArrayDeque;
 public class HomeActivity extends Activity {
     /** Opens All Apps (a remote's All Apps button, RemoteKeys). */
     static final String EXTRA_ALL_APPS = "br.com.ldz.tvldz.ALL_APPS";
+    static final String EXTRA_HOME_HANDLED = "br.com.ldz.tvldz.HOME_HANDLED";
     private HomeView home;
     private long lastHomePress;
     private static HomeActivity active;
@@ -72,6 +73,11 @@ public class HomeActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        // Some TCL Android 9 firmware force-stops our package when another app opens.
+        // Restore the remote filter when the launcher comes back to the foreground.
+        if (RemoteKeys.TCL && Build.VERSION.SDK_INT == 28 && Capabilities.adb(this)) {
+            HomeMode.ensureRemoteService(this, 3_000);
+        }
         // TCL's Android 11 records the home activity as translucent (occludesParent=false) whatever its theme says:
         // Android then keeps the app just left visible, and home tasks are layered under all others, so that app stays
         // on screen over ours. Opaque again on every resume (setTranslucent is public from Android 11).
@@ -109,7 +115,9 @@ public class HomeActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         if (home == null) return;
-        if (isHomeIntent(intent)) {
+        if (intent.getBooleanExtra(EXTRA_HOME_HANDLED, false)) {
+            lastHomePress = 0;
+        } else if (isHomeIntent(intent)) {
             long now = SystemClock.elapsedRealtime();
             long elapsed = now - lastHomePress;
             // Ignore duplicate deliveries and require two distinct Home launches.

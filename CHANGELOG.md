@@ -1,3 +1,33 @@
+## 2.4.3
+
+- Mantém os processos vinculados ao serviço do controle em TCL com Android 9 para evitar a parada pelo AppClean.
+- Reagenda a recuperação do serviço ao voltar à tela inicial.
+
+## 2.4.2
+
+- Reforça a recuperação do serviço do controle após atualizações e a abertura do carrossel ao soltar Home.
+- Mostra até cinco apps recentes distintos e reutiliza a última lista enquanto consulta o Android.
+- Pré-renderiza o fundo e prepara os ícones e banners em segundo plano para suavizar a navegação.
+- Reorganiza o Guia rápido com progresso por etapas, exemplos em perspectiva e transições curtas.
+
+## 2.4.1
+- Atualiza o ícone de Apps recentes e escurece o fundo do carrossel.
+- Ajusta o pressionamento de Home para 1 segundo.
+- Inclui ilustrações dos controles e das telas no Guia rápido.
+
+## 2.4.0
+- Corrige a retomada dos apps no seletor da TCL usando os atalhos públicos de cada app.
+
+## 2.3.9
+- Adiciona carrossel azul de apps recentes com perspectiva, foco e navegação pelo controle.
+- Reestabelece a captura do Home a cada novo acionamento e mantém a limpeza por dois cliques.
+- Atualiza a lista ao abrir novamente o seletor.
+- Inclui Guia rápido nos Ajustes com exemplos práticos de uso.
+
+## 2.3.8
+- Adiciona a seleção de tarefas recentes pelo botão Apps recentes e, onde o filtro de teclas é compatível, ao segurar Home.
+- Preserva a limpeza de memória com dois acionamentos rápidos de Home.
+
 ## 2.3.7
 - Corrige o perfil do APK público para exibir os fundos personalizados na tela inicial e no descanso.
 - Mantém a limpeza pelo Home e a Proteção da TV. Valida os fundos empacotados no build de release.
@@ -171,7 +201,6 @@
 - Remove Destaques e opções relacionadas, Widget tocando agora, Minhas fotos e o desenho decorativo de Wi‑Fi.
 - Mantém somente o relógio no topo da tela inicial.
 - Preserva as preferências antigas sem apagar as fotos guardadas no aparelho.
-
 
 
 

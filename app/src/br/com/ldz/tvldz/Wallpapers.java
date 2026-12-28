@@ -355,4 +355,3 @@ final class Wallpapers {
         return (Math.max(0, Math.min(255, Math.round(255 * alpha))) << 24) | (color & 0x00FFFFFF);
     }
 }
-

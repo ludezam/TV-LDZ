@@ -1021,4 +1021,3 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         }
     }
 }
-

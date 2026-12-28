@@ -128,4 +128,3 @@ function bind(){screen.querySelectorAll('[data-action]').forEach(b=>b.onclick=()
 document.addEventListener('keydown',e=>{if(e.target.matches?.('input[type=range]')&&['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Home','End'].includes(e.key))return;if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Backspace','Home','ContextMenu'].includes(e.key)){e.preventDefault();key(e.key)}});document.querySelectorAll('[data-key]').forEach(b=>b.onclick=()=>key(b.dataset.key));$('#continuePortrait').onclick=()=>$('#portrait').classList.add('hidden');$('#fullscreen').onclick=async()=>{try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}catch{notify('Tela cheia indisponível neste navegador.')}};setInterval(tick,1000);render();
 </script></body></html>
 
-

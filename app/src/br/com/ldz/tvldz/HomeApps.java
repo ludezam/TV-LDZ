@@ -249,9 +249,9 @@ final class HomeApps {
     // MARK: - Top buttons (the round ones at the top right)
 
     static final String TOP_LIVE = "live", TOP_INPUTS = "inputs", TOP_SETTINGS = "settings", TOP_WIFI = "wifi",
-            TOP_GUARD = "guard";
-    static final List<String> TOP_DEFAULT = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS));
-    private static final List<String> TOP_AVAILABLE = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_WIFI, TOP_GUARD));
+            TOP_GUARD = "guard", TOP_RECENTS = "recents";
+    static final List<String> TOP_DEFAULT = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_RECENTS));
+    private static final List<String> TOP_AVAILABLE = Collections.unmodifiableList(java.util.Arrays.asList(TOP_LIVE, TOP_INPUTS, TOP_SETTINGS, TOP_WIFI, TOP_GUARD, TOP_RECENTS));
     static final int MAX_TOP = TOP_AVAILABLE.size();
 
     /** The TV maker's cleaner, when it exposes a launchable activity. */
@@ -289,6 +289,7 @@ final class HomeApps {
 
     private static Item topButton(String key, Context context) {
         switch (key) {
+            case TOP_RECENTS: return action(DEVICE, TOP_RECENTS, Ui.tr("Recent apps"), "recent_apps_ldz");
             case TOP_LIVE: return action(LIVE_TV, TOP_LIVE, Ui.tr("light|Live TV"), "live_tv");
             case TOP_INPUTS: return action(INPUTS, TOP_INPUTS, Ui.tr("HDMI Inputs"), "hdmi");
             case TOP_WIFI: {
@@ -624,6 +625,10 @@ final class HomeApps {
                 intent = new Intent(Settings.ACTION_SETTINGS);
                 break;
             case DEVICE:
+                if (TOP_RECENTS.equals(it.key)) {
+                    intent = new Intent(a, RecentsActivity.class);
+                    break;
+                }
                 if (TOP_WIFI.equals(it.key)) {
                     intent = new Intent(a, SystemSettingsActivity.class);
                     break;

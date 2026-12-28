@@ -178,8 +178,8 @@ public class SettingsActivity extends Activity {
         private final Scene scene = new Scene();
         private final Handler handler = new Handler(Looper.getMainLooper());
         private final Spring[] pop = new Spring[12];
-        private static final int OTHER_APPS = 5;
-        private final Spring[] categoryPop = new Spring[6];
+        private static final int OTHER_APPS = 5, QUICK_GUIDE = 6;
+        private final Spring[] categoryPop = new Spring[7];
         private final Bitmap[] companionIcons = new Bitmap[3];
         private boolean companionIconsLoaded;
         private final List<String> appPkgs = new ArrayList<>(), appLabels = new ArrayList<>();
@@ -925,7 +925,7 @@ public class SettingsActivity extends Activity {
         }
 
         private String categorySymbol(int category) {
-            return new String[] {"home", "sunny", "speaker", "cloud", "settings", "apps"}[category];
+            return new String[] {"home", "sunny", "speaker", "cloud", "settings", "apps", "sparkles"}[category];
         }
 
         private void drawCompanionCards(Canvas c) {
@@ -1030,6 +1030,11 @@ public class SettingsActivity extends Activity {
             if (settingsCategory == OTHER_APPS) {
                 drawCompanionCards(c);
                 c.drawText(Ui.tr("← categories  ·  ↑ ↓ apps  ·  OK downloads or installs"), rightX, h - 135 * k, settingsHint);
+                return;
+            }
+            if (settingsCategory == QUICK_GUIDE) {
+                c.drawText(TutorialDialog.title(), rightX + 16 * k, 355 * k, settingsHint);
+                c.drawText(Ui.tr("Open"), rightX + 16 * k, h - 135 * k, settingsHint);
                 return;
             }
             int[] rows = settingsRows(settingsCategory);
@@ -1308,7 +1313,10 @@ public class SettingsActivity extends Activity {
                     } else if (down && screen == MAIN) {
                         moveMainGrid(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1, 0);
                     } else if (down && screen == HOME_SETTINGS) {
-                        if (settingsCategoriesFocused && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                        if (settingsCategoriesFocused && settingsCategory == QUICK_GUIDE
+                                && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
+                            new TutorialDialog(activity).show();
+                        } else if (settingsCategoriesFocused && e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT) {
                             settingsCategoriesFocused = false; focus = 0; pickScroll = 0; whyRows = null;
                         } else if (!settingsCategoriesFocused && homeSettingRow() == actionVolumeRow()) {
                             adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
@@ -1502,7 +1510,8 @@ public class SettingsActivity extends Activity {
 
         private String[] settingCategoryLabels() {
             if (categoryLabelCache == null) categoryLabelCache = new String[] {
-                    Ui.tr("Home screen"), Ui.tr("Appearance"), Ui.tr("Sound"), Ui.tr("Weather"), Ui.tr("System"), Ui.tr("Other apps")};
+                    Ui.tr("Home screen"), Ui.tr("Appearance"), Ui.tr("Sound"), Ui.tr("Weather"), Ui.tr("System"),
+                    Ui.tr("Other apps"), TutorialDialog.title()};
             return categoryLabelCache;
         }
 
@@ -2489,6 +2498,10 @@ public class SettingsActivity extends Activity {
             Context c = getContext();
             if (tellWhy()) return;
             if (screen == HOME_SETTINGS && settingsCategoriesFocused) {
+                if (settingsCategory == QUICK_GUIDE) {
+                    new TutorialDialog(activity).show();
+                    return;
+                }
                 settingsCategoriesFocused = false;
                 focus = 0;
                 pickScroll = 0;
@@ -2886,4 +2899,3 @@ public class SettingsActivity extends Activity {
 
     }
 }
-

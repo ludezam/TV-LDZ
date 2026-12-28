@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+  <defs>
+    <linearGradient id="bg" x2="0" y2="1"><stop stop-color="#0b1d32"/><stop offset="1" stop-color="#071321"/></linearGradient>
+    <linearGradient id="card" x2="0" y2="1"><stop stop-color="#142c45"/><stop offset="1" stop-color="#0c1e31"/></linearGradient>
+    <linearGradient id="accent" x2="1" y2="1"><stop stop-color="#78f0e1"/><stop offset="1" stop-color="#38a9ff"/></linearGradient>
+    <filter id="glow"><feGaussianBlur stdDeviation="7" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+  </defs>
+  <rect width="1280" height="720" rx="26" fill="url(#bg)"/>
+  <rect x="14" y="14" width="1252" height="692" rx="24" fill="none" stroke="#31516b" stroke-opacity=".8"/>
+  <rect x="15" y="15" width="214" height="690" rx="23" fill="#102640"/>
+  <path d="M229 16v688" stroke="#ffffff" stroke-opacity=".08"/>
+  <text x="121" y="285" text-anchor="middle" fill="#75e9ef" font-size="30">✦</text>
+  <text x="121" y="326" text-anchor="middle" fill="#f4f8ff" font-family="Arial,sans-serif" font-size="23" font-weight="700">TV LDZ</text>
+  <text x="121" y="356" text-anchor="middle" fill="#b6c9dc" font-family="Arial,sans-serif" font-size="16">Ajustes</text>
+  <text x="121" y="391" text-anchor="middle" fill="#829bb5" font-family="Arial,sans-serif" font-size="13">2.2.22 · TCL Android TV</text>
+  <text x="270" y="57" fill="#91abc4" font-family="Arial,sans-serif" font-size="12" letter-spacing="2">SISTEMA</text>
+  <text x="270" y="94" fill="#f4f8ff" font-family="Arial,sans-serif" font-size="29" font-weight="700">Mais informações</text>
+  <text x="270" y="132" fill="#a9bed2" font-family="Arial,sans-serif" font-size="15">Indicadores em tempo real · atualizados enquanto esta tela estiver aberta</text>
+  <g transform="translate(259 166)">
+    <rect width="300" height="420" rx="20" fill="url(#card)" stroke="#31526b"/>
+    <text x="24" y="42" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="18" font-weight="700">Memória RAM</text>
+    <text x="24" y="68" fill="#9ab2c9" font-family="Arial,sans-serif" font-size="13">Uso atual da TV</text>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="#2e465c" stroke-width="15"/>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="url(#accent)" stroke-width="15" stroke-linecap="round" stroke-dasharray="339 516" transform="rotate(-90 150 220)" filter="url(#glow)"/>
+    <text x="150" y="216" text-anchor="middle" fill="#f5fbff" font-family="Arial,sans-serif" font-size="35" font-weight="700">66%</text>
+    <text x="150" y="241" text-anchor="middle" fill="#a9bed2" font-family="Arial,sans-serif" font-size="13">em uso</text>
+    <text x="150" y="343" text-anchor="middle" fill="#ecf5ff" font-family="Arial,sans-serif" font-size="20" font-weight="700">1,3 GB <tspan fill="#8da8c1" font-size="16" font-weight="400">/ 2,0 GB</tspan></text>
+    <text x="150" y="371" text-anchor="middle" fill="#8da8c1" font-family="Arial,sans-serif" font-size="13">valores ilustrativos</text>
+  </g>
+  <g transform="translate(575 166)">
+    <rect width="300" height="420" rx="20" fill="url(#card)" stroke="#31526b"/>
+    <text x="24" y="42" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="18" font-weight="700">Armazenamento</text>
+    <text x="24" y="68" fill="#9ab2c9" font-family="Arial,sans-serif" font-size="13">Espaço interno acessível</text>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="#2e465c" stroke-width="15"/>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="url(#accent)" stroke-width="15" stroke-linecap="round" stroke-dasharray="248 516" transform="rotate(-90 150 220)" filter="url(#glow)"/>
+    <text x="150" y="216" text-anchor="middle" fill="#f5fbff" font-family="Arial,sans-serif" font-size="35" font-weight="700">48%</text>
+    <text x="150" y="241" text-anchor="middle" fill="#a9bed2" font-family="Arial,sans-serif" font-size="13">ocupado</text>
+    <text x="150" y="343" text-anchor="middle" fill="#ecf5ff" font-family="Arial,sans-serif" font-size="20" font-weight="700">3,8 GB <tspan fill="#8da8c1" font-size="16" font-weight="400">/ 8,0 GB</tspan></text>
+    <text x="150" y="371" text-anchor="middle" fill="#8da8c1" font-family="Arial,sans-serif" font-size="13">valores ilustrativos</text>
+  </g>
+  <g transform="translate(891 166)">
+    <rect width="300" height="420" rx="20" fill="url(#card)" stroke="#31526b"/>
+    <text x="24" y="42" fill="#eaf4ff" font-family="Arial,sans-serif" font-size="18" font-weight="700">Processador</text>
+    <text x="24" y="68" fill="#9ab2c9" font-family="Arial,sans-serif" font-size="13">Uso atual do TV LDZ</text>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="#2e465c" stroke-width="15"/>
+    <circle cx="150" cy="220" r="82" fill="none" stroke="url(#accent)" stroke-width="15" stroke-linecap="round" stroke-dasharray="124 516" transform="rotate(-90 150 220)" filter="url(#glow)"/>
+    <text x="150" y="216" text-anchor="middle" fill="#f5fbff" font-family="Arial,sans-serif" font-size="35" font-weight="700">24%</text>
+    <text x="150" y="241" text-anchor="middle" fill="#a9bed2" font-family="Arial,sans-serif" font-size="13">do app</text>
+    <text x="150" y="343" text-anchor="middle" fill="#ecf5ff" font-family="Arial,sans-serif" font-size="20" font-weight="700">CPU do app</text>
+    <text x="150" y="371" text-anchor="middle" fill="#8da8c1" font-family="Arial,sans-serif" font-size="13">se disponível neste modelo</text>
+  </g>
+  <text x="270" y="634" fill="#8ea9c3" font-family="Arial,sans-serif" font-size="13">Os números são exemplos; a tela real mostrará as leituras disponíveis na TV.</text>
+  <text x="1012" y="675" fill="#8ea9c3" font-family="Arial,sans-serif" font-size="13">← Voltar</text>
+</svg>

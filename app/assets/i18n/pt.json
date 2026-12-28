@@ -1,9 +1,14 @@
 {
+ "Recent apps": "Apps recentes",
+ "Loading recent apps…": "Carregando apps recentes…",
+ "No recent apps.": "Nenhum app recente.",
+ "Choose an app to reopen.": "Escolha um app para reabrir.",
+ "Recent apps need TV debugging to be available.": "Os apps recentes precisam da depuração da TV disponível.",
+ "Couldn't reopen this app.": "Não foi possível reabrir este app.",
  "TV protection": "Proteção da TV",
  "Memory cleanup completed.": "Limpeza de memória concluída.",
  "No running apps to close.": "Nenhum app em execução para fechar.",
  "Memory cleanup needs TV debugging to be available.": "A limpeza precisa da depuração da TV disponível.",
-
  ", selected": ", escolhido",
  ". In use": ". Em uso",
  "24h change": "variação em 24 h",
@@ -467,4 +472,3 @@
  "App information": "Informações do app",
  "Uninstall": "Desinstalar"
 }
-

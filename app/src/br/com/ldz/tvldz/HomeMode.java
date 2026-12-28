@@ -1,6 +1,7 @@
 package br.com.ldz.tvldz;
 
 import android.content.Context;
+import android.content.ComponentName;
 import android.os.Build;
 import android.os.SystemClock;
 
@@ -268,11 +269,11 @@ final class HomeMode {
      * and on TCL's Android 11, it goes off (RemoteKeys.serviceWanted).
      */
     static void ensureRemoteService(Context c, long delayMs) {
-        if (RemoteKeys.supported()) ModeJob.schedule(c, ModeJob.REMOTE, null, delayMs);
+        ModeJob.schedule(c, ModeJob.REMOTE, null, delayMs);
     }
 
     static void ensureRemoteServiceNow(Context app) {
-        if (!RemoteKeys.supported() || !FREE.equals(state(app).optString("mode"))) return;
+        if (!FREE.equals(state(app).optString("mode"))) return;
         try (Adb adb = Adb.connect(app, 10_000, null)) {
             remoteService(app, adb, RemoteKeys.serviceWanted());
         } catch (IOException e) {
@@ -289,7 +290,7 @@ final class HomeMode {
         if (current.equals("null")) current = "";
         List<String> others = new ArrayList<>();
         for (String one : current.split(":")) {
-            if (one.isEmpty() || one.equals(REMOTE_SERVICE)) continue;
+            if (one.isEmpty() || sameService(one, REMOTE_SERVICE)) continue;
             // Only plain component names go back into the shell command; anything else is left alone.
             if (!SERVICE.matcher(one).matches()) {
                 AppLog.w("accessibility services left as they are: unexpected entry");
@@ -297,7 +298,14 @@ final class HomeMode {
             }
             others.add(one);
         }
-        if (on == current.contains(REMOTE_SERVICE)) return;
+        boolean listed = false;
+        for (String one : current.split(":")) if (sameService(one, REMOTE_SERVICE)) listed = true;
+        if (on == listed) {
+            if (on && !"1".equals(adb.shell("settings get secure accessibility_enabled").trim())) {
+                adb.shell("settings put secure accessibility_enabled 1");
+            }
+            return;
+        }
         List<String> list = new ArrayList<>(others);
         if (on) {
             JSONObject s = state(c);
@@ -311,6 +319,11 @@ final class HomeMode {
         if (on) adb.shell("settings put secure accessibility_enabled 1");
         else if (list.isEmpty() && state(c).optBoolean("accessibilityWasOff")) adb.shell("settings put secure accessibility_enabled 0");
         AppLog.w("remote buttons service " + (on ? "on" : "off"));
+    }
+
+    private static boolean sameService(String a, String b) {
+        ComponentName first = ComponentName.unflattenFromString(a);
+        return first != null && first.equals(ComponentName.unflattenFromString(b));
     }
 
     private static final String NOW_PLAYING = PKG + "/" + PKG + ".NowPlaying";
@@ -484,7 +497,7 @@ final class HomeMode {
             s.put("mode", FREE).put("since", System.currentTimeMillis()).put("homeReverted", false)
                     .put("disabled", new JSONArray(sorted(disabled))).put("setupHome", setupHome);
             save(c, s);
-            if (RemoteKeys.supported()) {
+            {
                 try {
                     remoteService(c, adb, RemoteKeys.serviceWanted());
                 } catch (IOException e) {
@@ -690,6 +703,12 @@ final class HomeMode {
             if (!FREE.equals(s.optString("mode")) || AMAZON) return;
             List<String> fixed = new ArrayList<>();
             try (Adb adb = Adb.connect(app, 10_000, null)) {
+                // Package replacement can disable accessibility before the delayed remote job runs.
+                try {
+                    remoteService(app, adb, RemoteKeys.serviceWanted());
+                } catch (IOException e) {
+                    AppLog.w("remote buttons service: " + e.getMessage());
+                }
                 try {   // as the widget says: a TV update can take it back, and a take-back can have failed
                     nowPlaying(app, adb, !s.optBoolean("homeReverted") && nowPlayingOn());
                 } catch (IOException e) {
