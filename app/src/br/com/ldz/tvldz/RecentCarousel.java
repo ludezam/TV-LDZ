@@ -35,6 +35,8 @@ final class RecentCarousel extends View {
         String name;
         String title;
         float titleWidth;
+        String selectedTitle;
+        float selectedTitleWidth;
         Bitmap icon, banner;
     }
 
@@ -52,7 +54,7 @@ final class RecentCarousel extends View {
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
     private ArrayList<RecentsActivity.Task> tasks = new ArrayList<>();
-    private Shader background, glow, glass, shade, cardBackground;
+    private Shader background, glow, glass, rim, reflection, cardBackground;
     private Bitmap backdrop;
     private final RectF screen = new RectF();
     private int artGeneration;
@@ -181,12 +183,15 @@ final class RecentCarousel extends View {
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         background = new LinearGradient(0, 0, w, h,
-                new int[]{0xff173b73, 0xff10283e, 0xff081728}, null, Shader.TileMode.CLAMP);
-        glow = new RadialGradient(w * .22f, h * .12f, w * .75f,
-                0x554a8ac4, 0x00234c71, Shader.TileMode.CLAMP);
-        glass = new LinearGradient(0, 0, w * .65f, h,
-                new int[]{0x553d78ad, 0x66142639, 0x55264d70}, null, Shader.TileMode.CLAMP);
-        shade = new LinearGradient(0, 0, 0, 1, 0x00101c2d, 0xee101c2d, Shader.TileMode.CLAMP);
+                new int[]{0xff122e4b, 0xff0b1c30, 0xff050d18}, null, Shader.TileMode.CLAMP);
+        glow = new RadialGradient(w * .42f, h * .36f, w * .62f,
+                0x665ba8d6, 0x001671b2, Shader.TileMode.CLAMP);
+        glass = new LinearGradient(0, 0, w * .8f, h,
+                new int[]{0x30a6dcff, 0x1a538dbb, 0x291b4161, 0x2b6cb6e7}, null, Shader.TileMode.CLAMP);
+        rim = new LinearGradient(0, 0, w, h,
+                new int[]{0x99c2eaff, 0x266fb7e2, 0x297abde9, 0x8088cfff}, null, Shader.TileMode.CLAMP);
+        reflection = new RadialGradient(w * .5f, h * .705f, w * .32f,
+                0x554da9df, 0x001671b2, Shader.TileMode.CLAMP);
         cardBackground = new LinearGradient(0, 0, w * .4f, h * .5f,
                 0xff3c80b7, 0xff172b4e, Shader.TileMode.CLAMP);
         cardW = w * .42f;
@@ -195,11 +200,10 @@ final class RecentCarousel extends View {
         step = w * .245f;
         radius = Math.max(8, w * .008f);
         screen.set(0, 0, w, h);
-        // Paint the stationary glass once at half resolution. Animation only blits it.
+        // Cache the stationary glass at screen resolution for crisp edges during navigation.
         if (w > 0 && h > 0) {
-            backdrop = Bitmap.createBitmap(Math.max(1, w / 2), Math.max(1, h / 2), Bitmap.Config.ARGB_8888);
+            backdrop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
             Canvas cached = new Canvas(backdrop);
-            cached.scale(backdrop.getWidth() / (float) w, backdrop.getHeight() / (float) h);
             drawBackdrop(cached, w, h);
         }
     }
@@ -212,14 +216,20 @@ final class RecentCarousel extends View {
         c.drawRect(0, 0, w, h, paint);
         float insetX = w * .025f, insetY = h * .055f;
         rect.set(insetX, insetY, w - insetX, h - insetY);
+        float panelRadius = w * .024f;
         paint.setShader(glass);
-        c.drawRoundRect(rect, radius * 2, radius * 2, paint);
-        paint.setShader(null);
+        c.drawRoundRect(rect, panelRadius, panelRadius, paint);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(1.5f);
-        paint.setColor(0x77d7efff);
-        c.drawRoundRect(rect, radius * 2, radius * 2, paint);
+        paint.setShader(rim);
+        c.drawRoundRect(rect, panelRadius, panelRadius, paint);
         paint.setStyle(Paint.Style.FILL);
+        c.save();
+        c.scale(1, .09f, w * .5f, h * .705f);
+        paint.setShader(reflection);
+        c.drawCircle(w * .5f, h * .705f, w * .32f, paint);
+        c.restore();
+        paint.setShader(null);
     }
 
     @Override protected void onDraw(Canvas c) {
@@ -241,12 +251,13 @@ final class RecentCarousel extends View {
                 if (Math.round(Math.abs(distance)) == layer) drawCard(c, i, distance);
             }
         }
-        drawDock(c, w, h);
+        drawSelectedTitle(c, w, h);
     }
 
     private void drawCard(Canvas c, int index, float distance) {
         float abs = Math.abs(distance);
-        float scale = 1 - Math.min(abs, 3) * .065f;
+        // Grow the focused card by 15%, blending smoothly during navigation.
+        float scale = 1 - Math.min(abs, 3) * .065f + .15f * Math.max(0, 1 - abs);
         Visual v = visual(tasks.get(index).pkg);
         c.save();
         c.translate(getWidth() / 2f + distance * step, centerY);
@@ -300,29 +311,25 @@ final class RecentCarousel extends View {
         c.drawBitmap(icon, null, iconRect, paint);
     }
 
-    private void drawDock(Canvas c, int w, int h) {
-        float spacing = Math.min(w * .055f, h * .10f), size = spacing * .68f, y = h * .79f;
-        int start = Math.max(0, selected - 3), end = Math.min(tasks.size() - 1, selected + 3);
-        for (int i = start; i <= end; i++) {
-            float x = w / 2f + (i - selected) * spacing;
-            if (i == selected) {
-                paint.setColor(0xffb5e4ff);
-                c.drawRoundRect(x - size * .67f, y - size * .67f, x + size * .67f, y + size * .67f,
-                        size * .22f, size * .22f, paint);
-            }
-            drawIcon(c, visual(tasks.get(i).pkg).icon, x, y, size);
-        }
+    private void drawSelectedTitle(Canvas c, int w, int h) {
         paint.setColor(0xfff1f8ff);
         paint.setTextAlign(Paint.Align.CENTER);
-        paint.setTextSize(h * .028f);
-        c.drawText(visual(tasks.get(selected).pkg).name, w / 2f, h * .88f, paint);
+        paint.setTypeface(medium);
+        paint.setTextSize(h * .047f);
+        Visual v = visual(tasks.get(selected).pkg);
+        if (v.selectedTitle == null || v.selectedTitleWidth != w) {
+            labelPaint.set(paint);
+            v.selectedTitle = TextUtils.ellipsize(v.name, labelPaint, w * .8f, TextUtils.TruncateAt.END).toString();
+            v.selectedTitleWidth = w;
+        }
+        c.drawText(v.selectedTitle, w / 2f, h * .807f, paint);
     }
 
     @Override public boolean onTouchEvent(MotionEvent event) {
         if (event.getAction() == MotionEvent.ACTION_UP && !tasks.isEmpty()) {
             float x = event.getX(), y = event.getY();
-            float spacing = Math.min(getWidth() * .055f, getHeight() * .10f);
-            int offset = Math.round((x - getWidth() / 2f) / (y > getHeight() * .70f ? spacing : step));
+            if (y > getHeight() * .70f) return true;
+            int offset = Math.round((x - getWidth() / 2f) / step);
             int index = selected + offset;
             if (index == selected && y <= getHeight() * .70f) openSelected();
             else select(index);

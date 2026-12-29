@@ -57,6 +57,19 @@ final class TutorialDialog extends Dialog {
 
     private static boolean portuguese() { return "pt".equals(Ui.locale().getLanguage()); }
     static String title() { return portuguese() ? "Guia rápido" : "Quick guide"; }
+    private static final String[] OVERVIEW_PT = {
+            "Toque Home para voltar à tela inicial.",
+            "Segure Home por 1 segundo para ver apps recentes.",
+            "Dois toques em Home solicitam a limpeza de memória.",
+            "Personalize fundo, som e clima em Ajustes."
+    };
+    private static final String[] OVERVIEW_EN = {
+            "Press Home to return to the home screen.",
+            "Hold Home for 1 second to see recent apps.",
+            "Press Home twice to request memory cleanup.",
+            "Customize the background, sound and weather in Settings."
+    };
+    static String[] overview() { return portuguese() ? OVERVIEW_PT : OVERVIEW_EN; }
 
     private final String[][] pages = portuguese() ? PT : EN;
     private LinearLayout body;

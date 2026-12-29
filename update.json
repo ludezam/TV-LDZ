@@ -1,9 +1,9 @@
 {
   "schema": 1,
-  "version": "2.4.3",
-  "tag": "v2.4.3",
+  "version": "2.4.6",
+  "tag": "v2.4.6",
   "apk": "TV-LDZ.apk",
-  "size": 9591874,
-  "sha256": "06b093c273409d340a773e6eb49297ad3084694404f85566f48930c7bd736a75",
+  "size": 9595970,
+  "sha256": "5a5547a483ff1c94d1c0d036c316133b57663548cfd49c25d26c29ffa468879d",
   "package": "br.com.ldz.tvldz"
 }

@@ -1,3 +1,10 @@
+## 2.4.6
+
+- Simplifica os Ajustes do Início e reúne as instruções de navegação no rodapé.
+- Move Temperatura para Clima, revisa os ícones das opções e inclui uma prévia do Guia rápido.
+- Atualiza o fundo dos apps recentes com o visual Vidro profundo e amplia o cartão em foco em 15%.
+- Mostra apenas o nome do app selecionado abaixo do carrossel.
+
 ## 2.4.3
 
 - Mantém os processos vinculados ao serviço do controle em TCL com Android 9 para evitar a parada pelo AppClean.

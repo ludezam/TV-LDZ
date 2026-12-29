@@ -60,6 +60,7 @@ final class Symbols {
 
     /** Draws centered at (cx, cy) in the given color (lighter, translucent parts of the symbol stay lighter). */
     static void draw(Context c, Canvas canvas, String name, float cx, float cy, float pointSize, int color) {
+        if (SettingIcons.draw(canvas, name, cx, cy, pointSize * 1.15f, color)) return;
         if ("recent_apps_ldz".equals(name)) {
             synchronized (PAINT) {
                 float s = pointSize;

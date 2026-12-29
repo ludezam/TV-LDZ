@@ -167,7 +167,7 @@ public class SettingsActivity extends Activity {
         private static final float LIST_ROW_H = 68, LIST_ROW_GAP = 6;
         private static final int PICK_VISIBLE = 9;
         private static final float LIST_X = 1000, LIST_R = 1824, LIST_TOP = 186, ROW_GAP = 8, CHOICE_H = 104;
-        private static final float SETTINGS_RAIL_X = 520, SETTINGS_RAIL_W = 370, SETTINGS_ROW_TOP = 300,
+        private static final float SETTINGS_RAIL_X = 520, SETTINGS_RAIL_W = 370, SETTINGS_ROW_TOP = 220,
                 SETTINGS_ROW_PITCH = 108, SETTINGS_ROW_H = 92, SETTINGS_CATEGORY_TOP = 220, SETTINGS_CATEGORY_PITCH = 106;
         // The main app menu is a 3x3 grid; its last card opens comparison, recommendations and notices.
         private static final float MAIN_CARD_TOP = 144, MAIN_CARD_W = 258, MAIN_CARD_H = 158,
@@ -254,12 +254,11 @@ public class SettingsActivity extends Activity {
         private long gaugeAt, gaugeWall = -1, gaugeCpu = -1;
         private long ramTotal, ramUsed, diskTotal, diskUsed;
         private int cpuPercent = -1;
-        private TextPaint notice, rowValueFit, settingLabelFit;
+        private TextPaint notice, rowValueFit, settingLabelFit, guideTextFit;
         private String clockText = "";
         private String versionLine = "";
         private long clockMinute = -1;
         private String[] settingLabelCache, menuSettingLabelCache, categoryLabelCache;
-        private String[] sidebarHintCache;
         private int[][] settingsRowCache;
 
         private final Runnable poll = new Runnable() {
@@ -367,7 +366,11 @@ public class SettingsActivity extends Activity {
                     return name + (inUse ? Ui.tr(". In use") : "") + ", " + Ui.trf("{i} of {n}", "i", row + 1, "n", 3);
                 }
                 case HOME_SETTINGS: {
-                    if (settingsCategoriesFocused) return settingCategoryLabels()[row];
+                    if (settingsCategoriesFocused) {
+                        if (row == QUICK_GUIDE) return TutorialDialog.title() + ". "
+                                + TextUtils.join(" ", TutorialDialog.overview());
+                        return settingCategoryLabels()[row];
+                    }
                     if (settingsCategory == OTHER_APPS) return CompanionApps.APPS[row].name + ", " + CompanionApps.label(row);
                     int[] rows = settingsRows(settingsCategory);
                     int at = pickScroll + row;
@@ -551,6 +554,7 @@ public class SettingsActivity extends Activity {
             header = Ui.text(Ui.semibold, 21 * k, 0x73FFFFFF);
             header.setLetterSpacing(0.06f);
             settingsHint = Ui.text(Ui.regular, 22 * k, 0x99FFFFFF);
+            guideTextFit = new TextPaint(settingsHint);
             settingsFooter = Ui.text(Ui.regular, 20 * k, 0xFF98B6D4);
             settingsFooter.setTextAlign(Paint.Align.RIGHT);
             cellLabel = Ui.text(Ui.regular, 25 * k, 0xD9FFFFFF);
@@ -901,16 +905,21 @@ public class SettingsActivity extends Activity {
 
         private String settingSymbol(int row) {
             if (row == actionHomeRow()) return "home";
-            if (row == actionSaverRow() || row == actionSleepRow()) return "bedtime";
-            if (row == actionShelfRow() || row == actionTopRow()) return "apps";
-            if (row == actionRemoteRow()) return "gamepad";
+            if (row == actionSaverRow()) return "bedtime";
+            if (row == actionSleepRow()) return "setting_clock";
+            if (row == actionShelfRow()) return "setting_shelf";
+            if (row == actionTopRow()) return "setting_buttons";
+            if (row == actionRemoteRow()) return "setting_remote";
             if (row == actionTvSettingsRow()) return "tv_settings";
-            if (row == actionInfoRow()) return "sparkles";
-            if (row == actionVolumeRow() || row == actionSoundSettingsRow()) return "speaker";
-            if (row == 0) return "tv_settings";
-            if (row == 1) return "sunny";
+            if (row == actionInfoRow()) return "setting_info";
+            if (row == actionVolumeRow()) return "setting_volume";
+            if (row == actionSoundSettingsRow()) return "speaker";
+            if (row == updatesRow()) return "setting_update";
+            if (row == 0) return "setting_language";
+            if (row == 1) return "setting_temperature";
             if (row == 2) return "clear_night";
-            if (row == WALLPAPER_ROW) return "partly_cloudy_day";
+            if (row == WALLPAPER_ROW) return "setting_image";
+            if (row == WALLPAPER_BLUR_ROW) return "setting_sharpness";
             if (row == SAVER_BACKGROUND_ROW || row == SAVER_ROW) return "bedtime";
             if (row == PHOTOS_ROW) return "apps";
             if (row == SOUNDS_ROW) return "speaker";
@@ -918,14 +927,14 @@ public class SettingsActivity extends Activity {
             if (row == PICKS_ROW) return "sparkles";
             if (row == WATCH_ROW) return "play";
             if (row == WEATHER_ROW) return "cloud";
-            if (row == CITY_ROW) return "home";
-            if (row == FORECAST_ROW) return "sunrise";
+            if (row == CITY_ROW) return "setting_location";
+            if (row == FORECAST_ROW) return "setting_forecast";
             if (row == PLAYING_ROW) return "play";
             return "sync";
         }
 
         private String categorySymbol(int category) {
-            return new String[] {"home", "sunny", "speaker", "cloud", "settings", "apps", "sparkles"}[category];
+            return new String[] {"home", "setting_palette", "speaker", "cloud", "settings", "apps", "setting_book"}[category];
         }
 
         private void drawCompanionCards(Canvas c) {
@@ -980,10 +989,8 @@ public class SettingsActivity extends Activity {
         private void drawHomeSettingsSidebar(Canvas c) {
             String[] categories = settingCategoryLabels();
             String[] labels = menuSettingLabels(), values = menuSettingValues();
-            header.setColor(0xFF87A7CB);
-            c.drawText(Ui.tr("Settings").toUpperCase(Ui.locale()), LIST_X * k, 98 * k, header);
             keyHeading.setTextSize(40 * k);
-            c.drawText(Ui.tr("Home Settings"), LIST_X * k, 166 * k, keyHeading);
+            c.drawText(Ui.tr("Home Settings"), LIST_X * k, 136 * k, keyHeading);
             keyHeading.setTextSize(34 * k);
 
             // Left rail: categories are navigated independently from the rows on the right.
@@ -1023,24 +1030,20 @@ public class SettingsActivity extends Activity {
             }
 
             float rightX = LIST_X * k;
-            keyHeading.setTextSize(29 * k);
-            c.drawText(categories[settingsCategory], rightX, 270 * k, keyHeading);
             keyHeading.setTextSize(34 * k);
-            c.drawLine(rightX, 288 * k, LIST_R * k, 288 * k, dividerPaint);
             if (settingsCategory == OTHER_APPS) {
                 drawCompanionCards(c);
-                c.drawText(Ui.tr("← categories  ·  ↑ ↓ apps  ·  OK downloads or installs"), rightX, h - 135 * k, settingsHint);
+                drawSettingsFooter(c);
                 return;
             }
             if (settingsCategory == QUICK_GUIDE) {
-                c.drawText(TutorialDialog.title(), rightX + 16 * k, 355 * k, settingsHint);
-                c.drawText(Ui.tr("Open"), rightX + 16 * k, h - 135 * k, settingsHint);
+                drawGuideOverview(c, rightX);
+                drawSettingsFooter(c);
                 return;
             }
             int[] rows = settingsRows(settingsCategory);
             int from = Math.min(pickScroll, Math.max(0, rows.length - 1));
             int count = Math.min(PICK_VISIBLE, Math.max(0, rows.length - from));
-            String[] hints = sidebarHints();
             for (int i = 0; i < count; i++) {
                 int at = from + i;
                 int global = rows[at];
@@ -1073,14 +1076,32 @@ public class SettingsActivity extends Activity {
                 if (f < 0.01f && i < count - 1) c.drawLine(rowRect.left, rowRect.bottom + 8 * k, rowRect.right,
                         rowRect.bottom + 8 * k, dividerPaint);
             }
-            if (settingsCategoriesFocused) {
-                c.drawText(hints[1], rightX + 16 * k, h - 135 * k, settingsHint);
-            } else {
-                String where = rows.length > count ? (from + focus + 1) + " / " + rows.length + "  ·  " : "";
-                c.drawText(where + hints[settingsCategory], rightX + 16 * k, h - 135 * k, settingsHint);
+            drawSettingsFooter(c);
+        }
+
+        private void drawSettingsFooter(Canvas c) {
+            String navigation = (settingsCategoriesFocused
+                    ? Ui.tr("↑ ↓ categories  ·  OK opens this group")
+                    : settingsCategory == OTHER_APPS
+                            ? Ui.tr("← categories  ·  ↑ ↓ apps  ·  OK downloads or installs")
+                            : Ui.tr("← categories  ·  ↑ ↓ options  ·  OK opens or changes"))
+                    + "     ← " + Ui.tr("Back");
+            c.drawText(navigation, 1824 * k, h - 25 * k, settingsFooter);
+        }
+
+        private void drawGuideOverview(Canvas c, float x) {
+            String[] lines = TutorialDialog.overview();
+            settingsHint.setTextSize(28 * k);
+            settingsHint.setColor(0xFFE2EDF9);
+            guideTextFit.set(settingsHint);
+            for (int i = 0; i < lines.length; i++) {
+                float y = (269 + i * 64) * k;
+                c.drawCircle(x + 10 * k, y - 9 * k, 4 * k, dividerPaint);
+                c.drawText(TextUtils.ellipsize(lines[i], guideTextFit, LIST_R * k - x - 34 * k,
+                        TextUtils.TruncateAt.END).toString(), x + 30 * k, y, settingsHint);
             }
-                    c.drawText("↑ ↓ " + Ui.tr("Categories") + "     OK " + Ui.tr("Open") + "     ← " + Ui.tr("Back"),
-                    1824 * k, h - 25 * k, settingsFooter);
+            settingsHint.setTextSize(22 * k);
+            settingsHint.setColor(0x99FFFFFF);
         }
 
         /** List row: no background; focused, white with a shadow (the Apple TV focus). Returns how focused it is. */
@@ -1519,9 +1540,9 @@ public class SettingsActivity extends Activity {
             if (row >= actionHomeRow() && row <= actionRemoteRow()) return 0;
             if (row == SOUNDS_ROW || row == actionVolumeRow() || row == actionSoundSettingsRow()) return 2;
             if (row == 0) return 4; // Language follows Updates in System.
-            if (row == 1 || row == 2 || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW
+            if (row == 2 || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW
                     || row == SAVER_BACKGROUND_ROW || row == ROTATION_INTERVAL_ROW)) return 1;
-            if (row == WEATHER_ROW || row == CITY_ROW || row == FORECAST_ROW || row == PLAYING_ROW) return 3;
+            if (row == 1 || row == WEATHER_ROW || row == CITY_ROW || row == FORECAST_ROW || row == PLAYING_ROW) return 3;
             return 4;
         }
 
@@ -1546,11 +1567,15 @@ public class SettingsActivity extends Activity {
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 1) {
                         grouped.clear();
-                        int[] order = {WALLPAPER_ROW, ROTATION_INTERVAL_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 1, 2};
+                        int[] order = {WALLPAPER_ROW, ROTATION_INTERVAL_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 2};
                         for (int row : order) if (row >= 0 && row < settingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 2) {
                         grouped.clear();
                         int[] order = {SOUNDS_ROW, actionVolumeRow(), actionSoundSettingsRow()};
+                        for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
+                    } else if (group == 3) {
+                        grouped.clear();
+                        int[] order = {WEATHER_ROW, CITY_ROW, FORECAST_ROW, 1};
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 4) {
                         grouped.clear();
@@ -1568,17 +1593,6 @@ public class SettingsActivity extends Activity {
 
         private void clearSettingLabelCache() {
             settingLabelCache = menuSettingLabelCache = categoryLabelCache = null;
-            sidebarHintCache = null;
-        }
-
-        private String[] sidebarHints() {
-            if (sidebarHintCache == null) sidebarHintCache = new String[] {
-                    Ui.tr("↑ ↓ categories  ·  OK opens this group"),
-                    Ui.tr("← categories  ·  ↑ ↓ options  ·  OK opens or changes"),
-                    Ui.tr("← categories  ·  ↑ ↓ options  ·  OK opens or changes"),
-                    Ui.tr("← categories  ·  ↑ ↓ options  ·  OK opens or changes"),
-                    Ui.tr("← categories  ·  ↑ ↓ options  ·  OK opens or changes")};
-            return sidebarHintCache;
         }
 
         /** The global setting index selected in the right pane, or -1 when the category rail has focus. */
