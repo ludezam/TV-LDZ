@@ -21,6 +21,7 @@ import android.graphics.RadialGradient;
 import android.graphics.RectF;
 import android.graphics.Shader;
 import android.graphics.drawable.AdaptiveIconDrawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputInfo;
@@ -183,8 +184,8 @@ final class HomeApps {
             Item it = new Item();
             it.kind = APP;
             it.pkg = pkg;
-            if (d == null) {
-                // An app picked in Settings > Shelf that isn't in SHELF: its own name and TV art.
+            if (d == null || AppBanners.hasOverride(pkg)) {
+                // Full banners bypass logo extraction and the shelf's tinted logo card.
                 it.key = pkg;
                 it.label = ri != null ? String.valueOf(ri.loadLabel(pm)) : pkg;
                 it.setTile(appTile(c, null, pkg, 0));
@@ -1150,6 +1151,8 @@ final class HomeApps {
 
     /** The app's official TV art (the Android TV banner), at the highest density the app has. */
     private static Bitmap bannerTile(Context c, String pkg) {
+        BitmapDrawable override = AppBanners.override(c, pkg);
+        if (override != null) return override.getBitmap();
         PackageManager pm = c.getPackageManager();
         Drawable d = null;
         try {

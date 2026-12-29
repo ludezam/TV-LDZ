@@ -18,6 +18,7 @@ import android.graphics.Typeface;
 import android.text.TextUtils;
 import android.text.TextPaint;
 import android.graphics.drawable.Drawable;
+import android.graphics.drawable.BitmapDrawable;
 import android.util.LruCache;
 import android.view.MotionEvent;
 import android.view.View;
@@ -168,7 +169,9 @@ final class RecentCarousel extends View {
             ApplicationInfo info = pm.getApplicationInfo(pkg, 0);
             v.name = pm.getApplicationLabel(info).toString();
             v.icon = rasterize(pm.getApplicationIcon(info), 96, 96);
-            v.banner = rasterize(pm.getApplicationBanner(info), 640, 360);
+            BitmapDrawable override = AppBanners.override(context, pkg);
+            v.banner = override != null ? override.getBitmap()
+                    : rasterize(pm.getApplicationBanner(info), 640, 360);
         } catch (PackageManager.NameNotFoundException | RuntimeException ignored) {}
         return v;
     }

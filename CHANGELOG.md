@@ -1,3 +1,7 @@
+## 2.4.7
+
+- Usa um banner próprio do YouTube na prateleira, nos apps recentes e na arte de reprodução.
+
 ## 2.4.6
 
 - Simplifica os Ajustes do Início e reúne as instruções de navegação no rodapé.

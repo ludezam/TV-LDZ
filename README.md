@@ -2,7 +2,7 @@
 
 Launcher personalizado para Google TV e Android TV, mantido por LuDeZam. O projeto foi inspirado no [Free My TV de simbasjungles](https://github.com/simbasjungles/free-my-tv); não é afiliado aos mantenedores originais. Os créditos e a licença original estão em [`LICENSE`](LICENSE).
 
-**Versão do código: 2.4.3** · pacote final `br.com.ldz.tvldz`.
+**Versão do código: 2.4.7** · pacote final `br.com.ldz.tvldz`.
 
 ## Baixar e instalar
 

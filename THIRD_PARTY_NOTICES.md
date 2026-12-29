@@ -12,6 +12,8 @@ As paisagens, ilustrações do clima e a identidade visual TV LDZ em `app/assets
 
 ## Fontes e ícones
 
+- **YouTube**, logotipo da Google usado para identificar o aplicativo. O banner do TV LDZ utiliza o [logotipo vetorial arquivado no Wikimedia Commons](https://commons.wikimedia.org/wiki/File:YouTube_Logo_2017.svg).
+
 - **Inter**, © 2016 The Inter Project Authors, sob SIL Open Font License 1.1. O texto completo está em `app/assets/fonts/OFL.txt`.
 - **Material Symbols**, sob Apache License 2.0. O texto completo está em `app/assets/symbols/LICENSE-material-symbols.txt`.
 

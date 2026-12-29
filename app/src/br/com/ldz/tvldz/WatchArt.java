@@ -211,7 +211,8 @@ final class WatchArt {
         PackageManager pm = app.getPackageManager();
         Drawable d;
         try {
-            d = pm.getApplicationBanner(pkg);
+            d = AppBanners.override(app, pkg);
+            if (d == null) d = pm.getApplicationBanner(pkg);
             if (d == null) d = pm.getApplicationIcon(pkg);
         } catch (PackageManager.NameNotFoundException e) {
             throw new IOException("no app " + pkg);
