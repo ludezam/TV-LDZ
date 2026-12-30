@@ -352,5 +352,13 @@
  "{on} of {total}": "{on}/{total}",
  "{time} left": "{time} jäljellä",
  "{version} is out: build it again": "{version} on julkaistu: rakenna se uudelleen",
- "← → to move · OK to drop · Back to cancel": "← → siirrä · OK pudota · Takaisin peruuta"
+ "← → to move · OK to drop · Back to cancel": "← → siirrä · OK pudota · Takaisin peruuta",
+ "Speed test": "Nopeustesti",
+ "Start test": "Aloita testi",
+ "Test again": "Testaa uudelleen",
+ "Download": "Lataus",
+ "Upload": "Lähetys",
+ "Latency": "Viive",
+ "Test failed": "Testi epäonnistui",
+ "Uses Cloudflare and transfers data.": "Käyttää Cloudflarea ja siirtää tietoja."
 }

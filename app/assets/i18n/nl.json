@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} van {total}",
  "{time} left": "nog {time}",
  "{version} is out: build it again": "{version} is uit: bouw hem opnieuw",
- "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren"
+ "← → to move · OK to drop · Back to cancel": "← → verplaatsen · OK neerzetten · Terug annuleren",
+ "Speed test": "Snelheidstest",
+ "Start test": "Test starten",
+ "Test again": "Opnieuw testen",
+ "Download": "Download",
+ "Upload": "Upload",
+ "Latency": "Latentie",
+ "Test failed": "Test mislukt",
+ "Uses Cloudflare and transfers data.": "Gebruikt Cloudflare en draagt gegevens over."
 }

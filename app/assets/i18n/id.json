@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} dari {total}",
  "{time} left": "{time} lagi",
  "{version} is out: build it again": "{version} sudah rilis: build ulang",
- "← → to move · OK to drop · Back to cancel": "← → pindahkan · OK letakkan · Kembali batalkan"
+ "← → to move · OK to drop · Back to cancel": "← → pindahkan · OK letakkan · Kembali batalkan",
+ "Speed test": "Tes kecepatan",
+ "Start test": "Mulai tes",
+ "Test again": "Tes lagi",
+ "Download": "Unduh",
+ "Upload": "Unggah",
+ "Latency": "Latensi",
+ "Test failed": "Tes gagal",
+ "Uses Cloudflare and transfers data.": "Menggunakan Cloudflare dan mentransfer data."
 }

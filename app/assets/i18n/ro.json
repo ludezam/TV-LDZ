@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} din {total}",
  "{time} left": "mai sunt {time}",
  "{version} is out: build it again": "A apărut {version}: compilează din nou",
- "← → to move · OK to drop · Back to cancel": "← → mută · OK plasează · Înapoi anulează"
+ "← → to move · OK to drop · Back to cancel": "← → mută · OK plasează · Înapoi anulează",
+ "Speed test": "Test de viteză",
+ "Start test": "Începe testul",
+ "Test again": "Testează din nou",
+ "Download": "Descărcare",
+ "Upload": "Încărcare",
+ "Latency": "Latență",
+ "Test failed": "Testul a eșuat",
+ "Uses Cloudflare and transfers data.": "Folosește Cloudflare și transferă date."
 }

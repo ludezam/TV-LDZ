@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} von {total}",
  "{time} left": "noch {time}",
  "{version} is out: build it again": "{version} ist da: neu bauen",
- "← → to move · OK to drop · Back to cancel": "← → verschieben · OK ablegen · Zurück abbrechen"
+ "← → to move · OK to drop · Back to cancel": "← → verschieben · OK ablegen · Zurück abbrechen",
+ "Speed test": "Geschwindigkeitstest",
+ "Start test": "Test starten",
+ "Test again": "Erneut testen",
+ "Download": "Download",
+ "Upload": "Upload",
+ "Latency": "Latenz",
+ "Test failed": "Test fehlgeschlagen",
+ "Uses Cloudflare and transfers data.": "Nutzt Cloudflare und überträgt Daten."
 }

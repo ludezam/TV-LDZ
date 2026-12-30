@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} з {total}",
  "{time} left": "залишилось {time}",
  "{version} is out: build it again": "Вийшла {version}: зберіть знову",
- "← → to move · OK to drop · Back to cancel": "← → перемістити · OK розмістити · Назад скасувати"
+ "← → to move · OK to drop · Back to cancel": "← → перемістити · OK розмістити · Назад скасувати",
+ "Speed test": "Тест швидкості",
+ "Start test": "Почати тест",
+ "Test again": "Повторити тест",
+ "Download": "Завантаження",
+ "Upload": "Відвантаження",
+ "Latency": "Затримка",
+ "Test failed": "Тест не вдався",
+ "Uses Cloudflare and transfers data.": "Використовує Cloudflare і передає дані."
 }

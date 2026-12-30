@@ -1,3 +1,8 @@
+## 2.4.8
+
+- Adiciona o teste de velocidade em Ajustes → Sistema → Mais informações, com download, upload e latência.
+- Permite iniciar, cancelar e repetir o teste pela TV.
+
 ## 2.4.7
 
 - Usa um banner próprio do YouTube na prateleira, nos apps recentes e na arte de reprodução.

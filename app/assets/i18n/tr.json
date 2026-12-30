@@ -352,5 +352,13 @@
  "{on} of {total}": "{on}/{total}",
  "{time} left": "{time} kaldı",
  "{version} is out: build it again": "{version} çıktı: yeniden derleyin",
- "← → to move · OK to drop · Back to cancel": "← → taşı · OK bırak · Geri iptal"
+ "← → to move · OK to drop · Back to cancel": "← → taşı · OK bırak · Geri iptal",
+ "Speed test": "Hız testi",
+ "Start test": "Testi başlat",
+ "Test again": "Tekrar test et",
+ "Download": "İndirme",
+ "Upload": "Yükleme",
+ "Latency": "Gecikme",
+ "Test failed": "Test başarısız",
+ "Uses Cloudflare and transfers data.": "Cloudflare kullanır ve veri aktarır."
 }

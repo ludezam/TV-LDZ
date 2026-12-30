@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} από {total}",
  "{time} left": "απομένουν {time}",
  "{version} is out: build it again": "Βγήκε η {version}: φτιάξτε το ξανά",
- "← → to move · OK to drop · Back to cancel": "← → μετακίνηση · OK τοποθέτηση · Πίσω ακύρωση"
+ "← → to move · OK to drop · Back to cancel": "← → μετακίνηση · OK τοποθέτηση · Πίσω ακύρωση",
+ "Speed test": "Δοκιμή ταχύτητας",
+ "Start test": "Έναρξη δοκιμής",
+ "Test again": "Νέα δοκιμή",
+ "Download": "Λήψη",
+ "Upload": "Αποστολή",
+ "Latency": "Καθυστέρηση",
+ "Test failed": "Η δοκιμή απέτυχε",
+ "Uses Cloudflare and transfers data.": "Χρησιμοποιεί Cloudflare και μεταφέρει δεδομένα."
 }

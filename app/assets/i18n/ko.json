@@ -352,5 +352,13 @@
  "{on} of {total}": "{total}개 중 {on}개",
  "{time} left": "{time} 남음",
  "{version} is out: build it again": "{version} 출시: 다시 빌드하세요",
- "← → to move · OK to drop · Back to cancel": "← → 이동 · OK 배치 · 뒤로 취소"
+ "← → to move · OK to drop · Back to cancel": "← → 이동 · OK 배치 · 뒤로 취소",
+ "Speed test": "속도 테스트",
+ "Start test": "테스트 시작",
+ "Test again": "다시 테스트",
+ "Download": "다운로드",
+ "Upload": "업로드",
+ "Latency": "지연 시간",
+ "Test failed": "테스트 실패",
+ "Uses Cloudflare and transfers data.": "Cloudflare를 사용하여 데이터를 전송합니다."
 }

@@ -352,5 +352,13 @@
  "{on} of {total}": "{on}/{total}",
  "{time} left": "剩余 {time}",
  "{version} is out: build it again": "{version} 已发布：请重新构建",
- "← → to move · OK to drop · Back to cancel": "← → 移动 · OK 放置 · 返回 取消"
+ "← → to move · OK to drop · Back to cancel": "← → 移动 · OK 放置 · 返回 取消",
+ "Speed test": "速度测试",
+ "Start test": "开始测试",
+ "Test again": "重新测试",
+ "Download": "下载",
+ "Upload": "上传",
+ "Latency": "延迟",
+ "Test failed": "测试失败",
+ "Uses Cloudflare and transfers data.": "使用 Cloudflare 并传输数据。"
 }

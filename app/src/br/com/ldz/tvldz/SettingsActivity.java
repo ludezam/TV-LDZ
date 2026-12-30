@@ -163,7 +163,7 @@ public class SettingsActivity extends Activity {
     static final class SettingsView extends View implements Choreographer.FrameCallback {
         private static final int MAIN = 0, HOME_CHOICE = 1, HOME_SETTINGS = 2, REMOTE_KEYS = 3, PICKER = 4, SHELF_EDIT = 5,
                 POWER = 6, PICKS = 8, PICK_FROM = 9, WATCH_APPS = 10, THUMB_PICKER = 11, MAIN_INFO = 12,
-                PHOTO_PICKER = 13;
+                PHOTO_PICKER = 13, SPEED_TEST = 14;
         private static final float LIST_ROW_H = 68, LIST_ROW_GAP = 6;
         private static final int PICK_VISIBLE = 9;
         private static final float LIST_X = 1000, LIST_R = 1824, LIST_TOP = 186, ROW_GAP = 8, CHOICE_H = 104;
@@ -254,6 +254,8 @@ public class SettingsActivity extends Activity {
         private long gaugeAt, gaugeWall = -1, gaugeCpu = -1;
         private long ramTotal, ramUsed, diskTotal, diskUsed;
         private int cpuPercent = -1;
+        private InternetSpeedTest speedTest;
+        private InternetSpeedTest.Result speedResult;
         private TextPaint notice, rowValueFit, settingLabelFit, guideTextFit;
         private String clockText = "";
         private String versionLine = "";
@@ -357,7 +359,8 @@ public class SettingsActivity extends Activity {
                             Ui.tr("More information")};
                     return row - 1 < names.length ? names[row - 1] : "";
                 }
-                case MAIN_INFO: return Ui.tr("Back");
+                case MAIN_INFO: return row == 0 ? Ui.tr("Speed test") : Ui.tr("Back");
+                case SPEED_TEST: return speedButton() + ". " + speedSummary();
                 case HOME_CHOICE: {
                     String name = row == 0 ? "TV LDZ, " + Ui.tr("Full glass effects and animations")
                             : row == 1 ? "TV LDZ Fast, " + Ui.tr("Black background, flat glass and no animations")
@@ -443,7 +446,11 @@ public class SettingsActivity extends Activity {
                 focusBox.set(x * k, top * k, (x + MAIN_CARD_W) * k, (top + MAIN_CARD_H) * k);
                 return focusBox;
             } else if (screen == MAIN_INFO) {
-                focusBox.set(LIST_X * k, 944 * k, LIST_R * k, 1000 * k);
+                if (row == 0) focusBox.set(556 * k, 860 * k, 916 * k, 940 * k);
+                else focusBox.set(1504 * k, 860 * k, 1824 * k, 940 * k);
+                return focusBox;
+            } else if (screen == SPEED_TEST) {
+                focusBox.set(1000 * k, 832 * k, 1824 * k, 924 * k);
                 return focusBox;
             } else if (screen == THUMB_PICKER || screen == PHOTO_PICKER) {
                 float cardW = 258 * k, cardH = 180 * k, gapX = 22 * k, gapY = 26 * k;
@@ -494,6 +501,7 @@ public class SettingsActivity extends Activity {
 
         void showSettingsDashboard() {
             if (previewActive()) return;
+            cancelSpeedTest();
             screen = HOME_SETTINGS;
             settingsCategory = 0;
             settingsCategoriesFocused = true;
@@ -509,6 +517,7 @@ public class SettingsActivity extends Activity {
         }
 
         void pause() {
+            cancelSpeedTest();
             resetPerformance();
             commitWatch();
             running = false;
@@ -787,7 +796,8 @@ public class SettingsActivity extends Activity {
         private int rowCount() {
             switch (screen) {
                 case MAIN: return 9;
-                case MAIN_INFO: return 1;
+                case MAIN_INFO: return 2;
+                case SPEED_TEST: return 1;
                 case HOME_CHOICE: return 3;
                 case HOME_SETTINGS: return settingsCategoriesFocused ? settingCategoryLabels().length : settingsCategory == OTHER_APPS ? 3
                         : Math.min(PICK_VISIBLE, Math.max(0, settingsRows(settingsCategory).length - pickScroll));
@@ -818,7 +828,7 @@ public class SettingsActivity extends Activity {
             }
             long up = SystemClock.uptimeMillis();
             float seconds = (up - startedAt) / 1000f;
-            if (screen == HOME_SETTINGS) {
+            if (screen == HOME_SETTINGS || screen == SPEED_TEST) {
                 c.drawColor(0xFF081728);
                 drawSettingsShell(c);
             } else {
@@ -838,7 +848,7 @@ public class SettingsActivity extends Activity {
             c.drawText(versionLine, cx, 640 * k, version);
 
             if (screen != MAIN_INFO && gaugeWall >= 0) resetPerformance();
-            if (screen == MAIN) drawMain(c, seconds); else if (screen == MAIN_INFO) drawMainInfo(c); else if (screen == HOME_CHOICE) drawChoice(c); else if (screen == PICKER) drawPicker(c); else if (screen == SHELF_EDIT) drawShelfEditor(c);
+            if (screen == MAIN) drawMain(c, seconds); else if (screen == MAIN_INFO) drawMainInfo(c); else if (screen == SPEED_TEST) drawSpeedTest(c); else if (screen == HOME_CHOICE) drawChoice(c); else if (screen == PICKER) drawPicker(c); else if (screen == SHELF_EDIT) drawShelfEditor(c);
             else if (screen == THUMB_PICKER) drawThumbnailPicker(c);
             else if (screen == PHOTO_PICKER) drawPhotoPicker(c);
             else if (screen == HOME_SETTINGS) drawHomeSettingsSidebar(c);
@@ -900,7 +910,135 @@ public class SettingsActivity extends Activity {
             rowRect.set(rowBox(0));
             drawRowBackground(c, 0);
             rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[0].value)));
-            c.drawText(Ui.tr("Back"), rowRect.left + 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+            c.drawText(Ui.tr("Speed test"), rowRect.centerX() - rowLabel.measureText(Ui.tr("Speed test")) / 2,
+                    rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+            rowRect.set(rowBox(1));
+            drawRowBackground(c, 1);
+            rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[1].value)));
+            c.drawText(Ui.tr("Back"), rowRect.centerX() - rowLabel.measureText(Ui.tr("Back")) / 2,
+                    rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+        }
+
+        private void cancelSpeedTest() {
+            if (speedTest != null) speedTest.cancel();
+            speedTest = null;
+            speedResult = null;
+        }
+
+        private String speedButton() {
+            if (speedTest != null) return Ui.tr("Cancel");
+            return speedResult == null ? Ui.tr("Start test") : Ui.tr("Test again");
+        }
+
+        private String speedSummary() {
+            if (speedResult == null) return Ui.tr("Uses Cloudflare and transfers data.");
+            if ("failed".equals(speedResult.phase)) return Ui.tr("Test failed");
+            return Ui.tr("Download") + " " + speedNumber(speedResult.download) + " Mbps, "
+                    + Ui.tr("Upload") + " " + speedNumber(speedResult.upload) + " Mbps, "
+                    + Ui.tr("Latency") + " " + (speedResult.latency < 0 ? "—" : speedResult.latency + " ms");
+        }
+
+        private String speedNumber(double value) {
+            return value <= 0 ? "—" : String.format(Ui.locale(), "%.1f", value);
+        }
+
+        private String connectionType() {
+            try {
+                android.net.ConnectivityManager cm = (android.net.ConnectivityManager)
+                        getContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+                android.net.NetworkCapabilities caps = cm == null ? null : cm.getNetworkCapabilities(cm.getActiveNetwork());
+                if (caps == null) return Ui.tr("No connection");
+                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)) return "Wi-Fi";
+                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET)) return "Ethernet";
+                if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_CELLULAR)) return "4G/5G";
+                return Ui.tr("Unavailable");
+            } catch (RuntimeException e) {
+                return Ui.tr("Unavailable");
+            }
+        }
+
+        private void startSpeedTest() {
+            if (speedTest != null) {
+                cancelSpeedTest();
+                invalidate();
+                spoken.focusMoved();
+                return;
+            }
+            speedResult = new InternetSpeedTest.Result("latency", 0, 0, -1, 0);
+            speedTest = new InternetSpeedTest(result -> {
+                if (screen != SPEED_TEST || !running) return;
+                speedResult = result;
+                if ("done".equals(result.phase) || "failed".equals(result.phase)) {
+                    speedTest = null;
+                    announceForAccessibility(speedSummary());
+                }
+                invalidate();
+            });
+            speedTest.start();
+            invalidate();
+        }
+
+        private void drawSpeedTest(Canvas c) {
+            String[] categories = settingCategoryLabels();
+            Paint nav = Ui.text(Ui.medium, 24 * k, 0xFFD7E6F6);
+            for (int i = 0; i < categories.length; i++) {
+                float top = (220 + i * 100) * k;
+                if (i == 4) {
+                    gaugeShape.setStyle(Paint.Style.FILL);
+                    gaugeShape.setColor(0xFFE3E8EF);
+                    c.drawRoundRect(520 * k, top, 900 * k, top + 76 * k, 18 * k, 18 * k, gaugeShape);
+                    nav.setColor(INK);
+                } else nav.setColor(0xFFD7E6F6);
+                Symbols.draw(getContext(), c, categorySymbol(i), 554 * k, top + 38 * k, 25 * k,
+                        i == 4 ? INK : 0xFFAFC4DA);
+                c.drawText(categories[i], 585 * k, top + 47 * k, nav);
+            }
+            Paint eyebrow = Ui.text(Ui.semibold, 22 * k, 0xFF98B6D4);
+            c.drawText(Ui.tr("More information").toUpperCase(Ui.locale()), 1000 * k, 190 * k, eyebrow);
+            c.drawText(Ui.tr("Speed test"), 1000 * k, 242 * k, keyHeading);
+            float cx = 1412 * k, cy = 548 * k, r = 218 * k;
+            gaugeBounds.set(cx - r, cy - r, cx + r, cy + r);
+            gaugeShape.setStyle(Paint.Style.STROKE);
+            gaugeShape.setStrokeCap(Paint.Cap.ROUND);
+            gaugeShape.setStrokeWidth(18 * k);
+            gaugeShape.setColor(0xFF28465C);
+            c.drawArc(gaugeBounds, 180, 180, false, gaugeShape);
+            double value = speedResult == null ? 0 : speedResult.download;
+            float fraction = speedResult == null ? 0 : speedTest != null
+                    ? Math.max(0.04f, speedResult.progress / 100f)
+                    : (float) Math.min(1, Math.log1p(value) / Math.log1p(1000));
+            gaugeShape.setColor(0xFF48DDE9);
+            if (fraction > 0) c.drawArc(gaugeBounds, 180, 180 * fraction, false, gaugeShape);
+            double angle = Math.PI + Math.PI * fraction;
+            gaugeShape.setStrokeWidth(5 * k);
+            c.drawLine(cx, cy, cx + (float) Math.cos(angle) * r * .72f,
+                    cy + (float) Math.sin(angle) * r * .72f, gaugeShape);
+            gaugeShape.setStyle(Paint.Style.FILL);
+            c.drawCircle(cx, cy, 10 * k, gaugeShape);
+            c.drawText(Ui.tr("Download"), cx, 592 * k, gaugeCaption);
+            Paint big = Ui.numbers(Ui.semibold, 64 * k, 0xFFF5FBFF);
+            big.setTextAlign(Paint.Align.CENTER);
+            c.drawText(speedNumber(value), cx, 662 * k, big);
+            c.drawText("Mbps", cx, 697 * k, gaugeCaption);
+            for (int i = 0; i < 2; i++) {
+                float left = (1000 + i * 424) * k;
+                gaugeShape.setColor(0xFF173047);
+                c.drawRoundRect(left, 718 * k, left + 400 * k, 810 * k, 18 * k, 18 * k, gaugeShape);
+                c.drawText(i == 0 ? Ui.tr("Upload") : Ui.tr("Latency"), left + 22 * k, 753 * k, gaugeTitle);
+                String number = i == 0 ? speedNumber(speedResult == null ? 0 : speedResult.upload) + " Mbps"
+                        : speedResult == null || speedResult.latency < 0 ? "—" : speedResult.latency + " ms";
+                c.drawText(number, left + 22 * k, 791 * k, gaugeDetail);
+            }
+            rowRect.set(rowBox(0));
+            drawRowBackground(c, 0);
+            rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[0].value)));
+            c.drawText(speedButton(), rowRect.left + 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+            String status = speedResult != null && "failed".equals(speedResult.phase) ? Ui.tr("Test failed")
+                    : speedTest != null ? (("download".equals(speedResult.phase) ? Ui.tr("Download")
+                    : "upload".equals(speedResult.phase) ? Ui.tr("Upload") : Ui.tr("Latency"))
+                    + " · " + speedResult.progress + "%") : connectionType();
+            c.drawText(status, 1000 * k, 964 * k, infoDescription);
+            if (speedResult == null) c.drawText(Ui.tr("Uses Cloudflare and transfers data."), 1000 * k, 994 * k, infoDescription);
         }
 
         private String settingSymbol(int row) {
@@ -1345,6 +1483,9 @@ public class SettingsActivity extends Activity {
                             if (homeSettingRow() == TOP_ROW) commitWatch();
                             settingsCategoriesFocused = true; focus = settingsCategory; pickScroll = 0; whyRows = null;
                         } else if (!settingsCategoriesFocused) adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
+                    } else if (down && screen == MAIN_INFO) {
+                        focus = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
+                        spoken.focusMoved();
                     } else if (down && screen == PHOTO_PICKER) {
                         if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT && focus % 3 > 0) focus--;
                         else if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && focus % 3 < 2 && focus + 1 < rowCount()) focus++;
@@ -1385,6 +1526,14 @@ public class SettingsActivity extends Activity {
                             } else if (screen == THUMB_PICKER) {
                                 screen = HOME_SETTINGS;
                                 focusSettingRow(thumbnailForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
+                                backDown = false;
+                                invalidate();
+                                spoken.focusMoved();
+                                return true;
+                            } else if (screen == SPEED_TEST) {
+                                cancelSpeedTest();
+                                screen = MAIN_INFO;
+                                focus = 0;
                                 backDown = false;
                                 invalidate();
                                 spoken.focusMoved();
@@ -2529,9 +2678,20 @@ public class SettingsActivity extends Activity {
                 return;
             }
             if (screen == MAIN_INFO) {
+                if (focus == 0) {
+                    screen = SPEED_TEST;
+                    focus = 0;
+                    invalidate();
+                    spoken.focusMoved();
+                    return;
+                }
                 screen = HOME_SETTINGS;
                 focusSettingRow(actionInfoRow());
                 invalidate();
+                return;
+            }
+            if (screen == SPEED_TEST) {
+                startSpeedTest();
                 return;
             }
             else if (screen == THUMB_PICKER) { selectThumbnail(); }

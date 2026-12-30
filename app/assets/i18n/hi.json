@@ -352,5 +352,13 @@
  "{on} of {total}": "{total} में से {on}",
  "{time} left": "{time} बाकी",
  "{version} is out: build it again": "{version} आ गया है: इसे फिर से बनाएँ",
- "← → to move · OK to drop · Back to cancel": "← → खिसकाएँ · OK छोड़ें · वापस रद्द करें"
+ "← → to move · OK to drop · Back to cancel": "← → खिसकाएँ · OK छोड़ें · वापस रद्द करें",
+ "Speed test": "गति परीक्षण",
+ "Start test": "परीक्षण शुरू करें",
+ "Test again": "फिर से जाँचें",
+ "Download": "डाउनलोड",
+ "Upload": "अपलोड",
+ "Latency": "विलंब",
+ "Test failed": "परीक्षण विफल",
+ "Uses Cloudflare and transfers data.": "Cloudflare का उपयोग करके डेटा भेजता है।"
 }

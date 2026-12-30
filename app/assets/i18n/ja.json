@@ -352,5 +352,13 @@
  "{on} of {total}": "{on}/{total}",
  "{time} left": "残り{time}",
  "{version} is out: build it again": "{version} が出ました：もう一度ビルドしてください",
- "← → to move · OK to drop · Back to cancel": "← → 移動 · OK 配置 · 戻る キャンセル"
+ "← → to move · OK to drop · Back to cancel": "← → 移動 · OK 配置 · 戻る キャンセル",
+ "Speed test": "速度テスト",
+ "Start test": "テスト開始",
+ "Test again": "再テスト",
+ "Download": "ダウンロード",
+ "Upload": "アップロード",
+ "Latency": "遅延",
+ "Test failed": "テストに失敗しました",
+ "Uses Cloudflare and transfers data.": "Cloudflare を使用してデータを転送します。"
 }

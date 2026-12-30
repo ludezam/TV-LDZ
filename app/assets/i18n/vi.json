@@ -352,5 +352,13 @@
  "{on} of {total}": "{on}/{total}",
  "{time} left": "còn {time}",
  "{version} is out: build it again": "Đã có {version}: hãy build lại",
- "← → to move · OK to drop · Back to cancel": "← → di chuyển · OK đặt · Quay lại hủy"
+ "← → to move · OK to drop · Back to cancel": "← → di chuyển · OK đặt · Quay lại hủy",
+ "Speed test": "Kiểm tra tốc độ",
+ "Start test": "Bắt đầu kiểm tra",
+ "Test again": "Kiểm tra lại",
+ "Download": "Tải xuống",
+ "Upload": "Tải lên",
+ "Latency": "Độ trễ",
+ "Test failed": "Kiểm tra thất bại",
+ "Uses Cloudflare and transfers data.": "Dùng Cloudflare và truyền dữ liệu."
 }

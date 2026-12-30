@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} af {total}",
  "{time} left": "{time} tilbage",
  "{version} is out: build it again": "{version} er ude: byg den igen",
- "← → to move · OK to drop · Back to cancel": "← → flyt · OK slip · Tilbage annuller"
+ "← → to move · OK to drop · Back to cancel": "← → flyt · OK slip · Tilbage annuller",
+ "Speed test": "Hastighedstest",
+ "Start test": "Start test",
+ "Test again": "Test igen",
+ "Download": "Download",
+ "Upload": "Upload",
+ "Latency": "Forsinkelse",
+ "Test failed": "Test mislykkedes",
+ "Uses Cloudflare and transfers data.": "Bruger Cloudflare og overfører data."
 }

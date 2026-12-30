@@ -361,5 +361,13 @@
  "← → to move · OK to drop · Back to cancel": "← → to move · OK to drop · Back to cancel",
  "App information": "App information",
  "Uninstall": "Uninstall",
- "Pin to shelf": "Pin to shelf"
+ "Pin to shelf": "Pin to shelf",
+ "Speed test": "Speed test",
+ "Start test": "Start test",
+ "Test again": "Test again",
+ "Download": "Download",
+ "Upload": "Upload",
+ "Latency": "Latency",
+ "Test failed": "Test failed",
+ "Uses Cloudflare and transfers data.": "Uses Cloudflare and transfers data."
 }

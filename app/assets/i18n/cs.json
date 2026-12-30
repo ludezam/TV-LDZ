@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} z {total}",
  "{time} left": "zbývá {time}",
  "{version} is out: build it again": "Vyšla verze {version}: sestavte ji znovu",
- "← → to move · OK to drop · Back to cancel": "← → přesunout · OK umístit · Zpět zrušit"
+ "← → to move · OK to drop · Back to cancel": "← → přesunout · OK umístit · Zpět zrušit",
+ "Speed test": "Test rychlosti",
+ "Start test": "Spustit test",
+ "Test again": "Testovat znovu",
+ "Download": "Stahování",
+ "Upload": "Odesílání",
+ "Latency": "Latence",
+ "Test failed": "Test se nezdařil",
+ "Uses Cloudflare and transfers data.": "Používá Cloudflare a přenáší data."
 }

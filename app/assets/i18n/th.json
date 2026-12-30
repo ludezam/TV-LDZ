@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} จาก {total}",
  "{time} left": "เหลือ {time}",
  "{version} is out: build it again": "{version} ออกแล้ว: บิลด์ใหม่อีกครั้ง",
- "← → to move · OK to drop · Back to cancel": "← → ย้าย · OK วาง · ย้อนกลับ ยกเลิก"
+ "← → to move · OK to drop · Back to cancel": "← → ย้าย · OK วาง · ย้อนกลับ ยกเลิก",
+ "Speed test": "ทดสอบความเร็ว",
+ "Start test": "เริ่มทดสอบ",
+ "Test again": "ทดสอบอีกครั้ง",
+ "Download": "ดาวน์โหลด",
+ "Upload": "อัปโหลด",
+ "Latency": "ความหน่วง",
+ "Test failed": "การทดสอบล้มเหลว",
+ "Uses Cloudflare and transfers data.": "ใช้ Cloudflare และถ่ายโอนข้อมูล"
 }

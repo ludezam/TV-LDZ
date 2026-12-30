@@ -470,5 +470,13 @@
  "← categories  ·  ↑ ↓ apps  ·  OK downloads or installs": "← categorias  ·  ↑ ↓ apps  ·  OK baixa ou instala",
  "Pin to shelf": "Fixar na prateleira",
  "App information": "Informações do app",
- "Uninstall": "Desinstalar"
+ "Uninstall": "Desinstalar",
+ "Speed test": "Teste de velocidade",
+ "Start test": "Iniciar teste",
+ "Test again": "Testar novamente",
+ "Download": "Download",
+ "Upload": "Upload",
+ "Latency": "Latência",
+ "Test failed": "Falha no teste",
+ "Uses Cloudflare and transfers data.": "Usa a Cloudflare e transfere dados."
 }

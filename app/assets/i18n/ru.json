@@ -352,5 +352,13 @@
  "{on} of {total}": "{on} из {total}",
  "{time} left": "осталось {time}",
  "{version} is out: build it again": "Вышла {version}: соберите заново",
- "← → to move · OK to drop · Back to cancel": "← → — переместить · OK — оставить · Назад — отмена"
+ "← → to move · OK to drop · Back to cancel": "← → — переместить · OK — оставить · Назад — отмена",
+ "Speed test": "Тест скорости",
+ "Start test": "Начать тест",
+ "Test again": "Повторить тест",
+ "Download": "Загрузка",
+ "Upload": "Отдача",
+ "Latency": "Задержка",
+ "Test failed": "Тест не удался",
+ "Uses Cloudflare and transfers data.": "Использует Cloudflare и передаёт данные."
 }
