@@ -1,3 +1,8 @@
+## 2.4.9
+
+- Corrige falhas no teste de velocidade com transferências menores e novas tentativas.
+- Preserva a medição de download quando o upload está indisponível.
+
 ## 2.4.8
 
 - Adiciona o teste de velocidade em Ajustes → Sistema → Mais informações, com download, upload e latência.

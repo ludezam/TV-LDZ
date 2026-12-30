@@ -3,6 +3,7 @@ package br.com.ldz.tvldz;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
+import android.util.Log;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -114,40 +115,49 @@ final class InternetSpeedTest {
         }
     }
 
-    private static double mbps(long bytes, long nanos) {
-        return bytes * 8000.0 / nanos;
-    }
-
     private void run() {
-        double down = 0, up = 0;
-        long latency = -1;
+        double down = 0;
+        String phase = "latency";
         try {
-            // Warm up TLS before measuring HTTP round trips.
-            download(0);
             long[] pings = new long[5];
-            for (int i = 0; i < pings.length; i++) {
-                pings[i] = download(0) / 1_000_000L;
-                publish("latency", down, up, latency, (i + 1) * 3);
+            int count = 0;
+            for (int attempt = 0; attempt < 8 && count < pings.length; attempt++) {
+                try {
+                    long elapsed = download(0) / 1_000_000L;
+                    // The first request warms up the connection.
+                    if (attempt > 0) pings[count++] = elapsed;
+                    publish("latency", 0, 0, -1, count * 3);
+                } catch (IOException e) {
+                    if (cancelled) throw e;
+                }
             }
-            Arrays.sort(pings);
-            latency = pings[2];
-            int[] sizes = {1024 * 1024, 4 * 1024 * 1024, 12 * 1024 * 1024};
-            for (int i = 0; i < sizes.length; i++) {
-                long elapsed = download(sizes[i]);
-                // Larger transfers reduce the impact of connection setup on the estimate.
-                down = mbps(sizes[i], elapsed);
-                publish("download", down, up, latency, 20 + (i + 1) * 15);
-            }
-            byte[] data = new byte[4 * 1024 * 1024];
+            Arrays.sort(pings, 0, count);
+            final long latency = count == 0 ? -1 : pings[count / 2];
+            phase = "download";
+            publish(phase, 0, 0, latency, 20);
+            down = SpeedTestSampling.measure(this::download, (rate, samples) ->
+                    publish("download", rate, 0, latency, 20 + samples * 50 / 12),
+                    1024 * 1024, 12, 2_500_000_000L);
+            final double measuredDown = down;
+            phase = "upload";
+            publish(phase, down, 0, latency, 70);
+            byte[] data = new byte[512 * 1024];
             new Random().nextBytes(data);
-            for (int i = 0; i < 2; i++) {
-                int size = i == 0 ? 1024 * 1024 : data.length;
-                up = mbps(size, upload(data, size));
-                publish("upload", down, up, latency, 75 + (i + 1) * 12);
+            double up;
+            try {
+                up = SpeedTestSampling.measure(size -> upload(data, size), (rate, samples) ->
+                        publish("upload", measuredDown, rate, latency, 70 + samples * 25 / 8),
+                        data.length, 8, 2_500_000_000L);
+            } catch (IOException e) {
+                if (cancelled) return;
+                Log.w("TVLDZ-SpeedTest", "Upload measurement unavailable", e);
+                publish("partial", down, 0, latency, 100);
+                return;
             }
             publish("done", down, up, latency, 100);
         } catch (IOException | RuntimeException e) {
-            publish("failed", down, up, latency, 0);
+            if (!cancelled) Log.w("TVLDZ-SpeedTest", "Measurement failed during " + phase, e);
+            publish("failed", down, 0, -1, 0);
         }
     }
 }

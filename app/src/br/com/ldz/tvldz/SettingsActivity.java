@@ -968,7 +968,7 @@ public class SettingsActivity extends Activity {
             speedTest = new InternetSpeedTest(result -> {
                 if (screen != SPEED_TEST || !running) return;
                 speedResult = result;
-                if ("done".equals(result.phase) || "failed".equals(result.phase)) {
+                if ("done".equals(result.phase) || "partial".equals(result.phase) || "failed".equals(result.phase)) {
                     speedTest = null;
                     announceForAccessibility(speedSummary());
                 }
@@ -1034,6 +1034,7 @@ public class SettingsActivity extends Activity {
             rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[0].value)));
             c.drawText(speedButton(), rowRect.left + 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
             String status = speedResult != null && "failed".equals(speedResult.phase) ? Ui.tr("Test failed")
+                    : speedResult != null && "partial".equals(speedResult.phase) ? Ui.tr("Upload") + " · " + Ui.tr("Unavailable")
                     : speedTest != null ? (("download".equals(speedResult.phase) ? Ui.tr("Download")
                     : "upload".equals(speedResult.phase) ? Ui.tr("Upload") : Ui.tr("Latency"))
                     + " · " + speedResult.progress + "%") : connectionType();
