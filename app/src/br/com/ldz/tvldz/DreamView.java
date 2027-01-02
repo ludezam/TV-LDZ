@@ -52,12 +52,12 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     // Screensaver clock/date/weather: enlarged lower-left block.
     private static final float SAVER_LEFT = 80, SAVER_DATE_BASE = 790, SAVER_CLOCK_TOP = 820,
             SAVER_CLOCK_SIZE = 150, SAVER_WEATHER_BASE = 970;
-    private static final float QUOTES_GAP = 52;
+    private static final float PLAYING_GAP = 52;
     private static final double DRIFT_PERIOD_S = 600;
-    // The high and low and the stale prices line, made again only when they change (drawn on every frame).
-    private String range = "", staleLine = "", staleFor = "";
+    // The high and low , made again only when they change (drawn on every frame).
+    private String range = "";
     private HomeData.Weather rangeWeather;
-    private int rangeGeneration = -1, rangePrefs = -1, staleGeneration = -1;
+    private int rangeGeneration = -1, rangePrefs = -1;
 
     /** One photo on screen: the image, its motion (zooming in or out, toward a corner) and its caption. */
     private static final class Slide {
@@ -117,7 +117,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     private final Handler handler = new Handler(Looper.getMainLooper());
     private ExecutorService worker = Executors.newSingleThreadExecutor();
     private final Recording content = Recording.create("clock");     // without photos: the clock over the aurora
-    private final Recording chrome = Recording.create("corner");     // date, weather, prices and the clock's shadow
+    private final Recording chrome = Recording.create("corner");     // date, weather and the clock's shadow
     private final float timeOffset = (float) (Math.random() * 300);
     private final Matrix matrix = new Matrix();
     private final float[] placeA = new float[3], placeB = new float[3];
@@ -141,8 +141,8 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     private float k = 1;
     private long minute = -1;
     private String clock = "", date = "";
-    private Paint quotePaint, stalePaint;
-    private Paint cornerDate, cornerQuote, cornerStale, cornerClock, labelPaint, metaPaint, hintPaint;
+    private Paint statusPaint;
+    private Paint cornerDate, cornerStatus, cornerClock, labelPaint, metaPaint, hintPaint;
     private TextPaint titlePaint;
 
     private final Runnable tick = new Runnable() {
@@ -254,13 +254,10 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         scene.setSize(w, h);
         content.setPosition(0, 0, w, h);
         chrome.setPosition(0, 0, w, h);
-        quotePaint = Ui.numbers(Ui.medium, 24 * k, 0x99FFFFFF);
-        stalePaint = Ui.text(Ui.regular, 20 * k, 0x59FFFFFF);
-        stalePaint.setTextAlign(Paint.Align.CENTER);
-        // With photos: the corner (date, clock, prices) and the caption.
+        statusPaint = Ui.numbers(Ui.medium, 24 * k, 0x99FFFFFF);
+        // With photos: the corner (date, clock, playback) and the caption.
         cornerDate = Ui.numbers(Ui.semibold, 22.5f * k, 0xF2FFFFFF);
-        cornerQuote = Ui.numbers(Ui.regular, 23 * k, 0xC7FFFFFF);
-        cornerStale = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
+        cornerStatus = Ui.numbers(Ui.regular, 23 * k, 0xC7FFFFFF);
         cornerClock = Ui.numbers(Ui.displaySemibold, SAVER_CLOCK_SIZE * k, 0xF2FFFFFF);
         labelPaint = Ui.text(Ui.medium, 25 * k, 0xB8FFFFFF);
         labelPaint.setLetterSpacing(0.1f);
@@ -271,8 +268,8 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         metaPaint.setLetterSpacing(0.014f);
         Symbols.warmWeather(getContext(), 30 * k);   // the corner's
         Symbols.warmWeather(getContext(), 32 * k);   // under the clock
-        for (Paint p : new Paint[] {quotePaint, stalePaint,
-                cornerDate, cornerQuote, cornerStale, cornerClock, labelPaint, titlePaint, metaPaint, hintPaint, barPaint}) {
+        for (Paint p : new Paint[] {statusPaint,
+                cornerDate, cornerStatus, cornerClock, labelPaint, titlePaint, metaPaint, hintPaint, barPaint}) {
             p.setShadowLayer(28 * k, 0, 3 * k, 0xE0000000);
         }
         // Android 9 does not reliably replay text shadow layers from a Picture. The compact saver labels
@@ -484,7 +481,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         chrome.draw(canvas);
         if (playingCorner != null) {
             float x = RIGHT * k - playingCornerWidth - cornerCap * 0.6f - NowPlaying.barsWidth(cornerCap);
-            drawBars(canvas, x, cornerBase, cornerCap, cornerQuote.getColor(), first);
+            drawBars(canvas, x, cornerBase, cornerCap, cornerStatus.getColor(), first);
         }
         drawGlass(canvas, first, e);
         drawCaptions(canvas, up);
@@ -493,19 +490,19 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
     /** What an app is playing, cut to fit the corner and the bottom line: once per title, not while recording. */
     private void fitPlaying() {
         String now = playing.text;
-        if (now == null || quotePaint == null) {
+        if (now == null || statusPaint == null) {
             playingCorner = playingBottom = null;
             return;
         }
-        fit.set(cornerQuote);
+        fit.set(cornerStatus);
         playingCorner = TextUtils.ellipsize(now, fit, 860 * k, TextUtils.TruncateAt.END).toString();
-        playingCornerWidth = cornerQuote.measureText(playingCorner);
-        fit.set(quotePaint);
+        playingCornerWidth = cornerStatus.measureText(playingCorner);
+        fit.set(statusPaint);
         playingBottom = TextUtils.ellipsize(now, fit, w - 2 * MARGIN * k - 60 * k, TextUtils.TruncateAt.END).toString();
-        playingBottomWidth = quotePaint.measureText(playingBottom);
-        cornerCap = Ui.cap(cornerQuote);
-        bottomCap = Ui.cap(quotePaint);
-        cornerBase = (SAVER_CLOCK_TOP + Ui.cap(cornerClock) / k + QUOTES_GAP) * k;
+        playingBottomWidth = statusPaint.measureText(playingBottom);
+        cornerCap = Ui.cap(cornerStatus);
+        bottomCap = Ui.cap(statusPaint);
+        cornerBase = (SAVER_CLOCK_TOP + Ui.cap(cornerClock) / k + PLAYING_GAP) * k;
     }
 
     private void drawBars(Canvas c, float x, float base, float cap, int color, float alpha) {
@@ -563,7 +560,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         return Math.max(base - 0.1f, Math.min(0.78f, base + (light - 0.3f) * 0.9f));
     }
 
-    // MARK: - Corner: date and weather, glass clock, prices
+    // MARK: - Corner: date and weather, glass clock, playback
 
     private void recordChrome() {
         Canvas c = chrome.beginRecording(w, h);
@@ -572,29 +569,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
             float right = RIGHT * k;
             drawClockAndWeather(c, true);
 
-            // Compact prices under the clock, right-aligned.
-            float base = (SAVER_CLOCK_TOP + Ui.cap(cornerClock) / k + QUOTES_GAP) * k;
-            float cap = Ui.cap(cornerQuote), gap = 7 * k, spacing = 26 * k;
-            int[] coins = HomeData.active();
-            int n = playingCorner != null ? 0 : HomeData.coinCount();   // what an app is playing takes their place
-            if (playingCorner != null) c.drawText(playingCorner, right - playingCornerWidth, base, cornerQuote);
-            String[] values = new String[n];
-            float[] glyphs = new float[n];
-            float total = spacing * (n - 1);
-            for (int i = 0; i < n; i++) {
-                values[i] = HomeData.compact(data.prices[coins[i]]);
-                glyphs[i] = Glyphs.width(getContext(), HomeData.COINS[coins[i]], cap);
-                total += glyphs[i] + gap + cornerQuote.measureText(values[i]);
-            }
-            float qx = right - total;
-            for (int i = 0; i < n; i++) {
-                Glyphs.coin(getContext(), c, HomeData.COINS[coins[i]], qx + glyphs[i] / 2, base - cap / 2, cap, 0xA6FFFFFF);
-                qx += glyphs[i] + gap;
-                c.drawText(values[i], qx, base, cornerQuote);
-                qx += cornerQuote.measureText(values[i]) + spacing;
-            }
-            String stale = HomeData.staleness(data.pricesAt, 5 * 60_000L);
-            if (!stale.isEmpty() && n > 0) c.drawText(stale, right - total - 24 * k - cornerStale.measureText(stale), base, cornerStale);
+            if (playingCorner != null) c.drawText(playingCorner, right - playingCornerWidth, cornerBase, cornerStatus);
         } finally {
             chrome.endRecording();
         }
@@ -890,7 +865,7 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         content.draw(canvas);
         if (playingBottom != null) {
             float bars = NowPlaying.barsWidth(bottomCap) + bottomCap * 0.6f;
-            drawBars(canvas, w / 2f - (bars + playingBottomWidth) / 2 + dx, h - 92 * k + dy, bottomCap, quotePaint.getColor(), alpha);
+            drawBars(canvas, w / 2f - (bars + playingBottomWidth) / 2 + dx, h - 92 * k + dy, bottomCap, statusPaint.getColor(), alpha);
         }
     }
 
@@ -949,35 +924,9 @@ final class DreamView extends View implements Choreographer.FrameCallback, HomeD
         float cx = w / 2f;
         drawClockAndWeather(c, false);
 
-        // Prices near the bottom edge: small white logo + value, all four on one line.
-        float cap = Ui.cap(quotePaint), spacing = 56 * k, gap = 10 * k;
-        int[] coins = HomeData.active();
-        String[] values = new String[playingBottom != null ? 0 : HomeData.coinCount()];
-        float total = spacing * (values.length - 1);
         if (playingBottom != null) {
             float bars = NowPlaying.barsWidth(bottomCap) + bottomCap * 0.6f;
-            c.drawText(playingBottom, cx - (bars + playingBottomWidth) / 2 + bars, h - 92 * k, quotePaint);
-        }
-        for (int i = 0; i < values.length; i++) {
-            values[i] = HomeData.price(data.prices[coins[i]]);
-            total += Glyphs.width(getContext(), HomeData.COINS[coins[i]], cap) + gap + quotePaint.measureText(values[i]);
-        }
-        float x = cx - total / 2, base = h - 92 * k;
-        for (int i = 0; i < values.length; i++) {
-            float gw = Glyphs.width(getContext(), HomeData.COINS[coins[i]], cap);
-            Glyphs.coin(getContext(), c, HomeData.COINS[coins[i]], x + gw / 2, base - cap / 2, cap, 0x80FFFFFF);
-            x += gw + gap;
-            c.drawText(values[i], x, base, quotePaint);
-            x += quotePaint.measureText(values[i]) + spacing;
-        }
-        String stale = HomeData.staleness(data.pricesAt, 5 * 60_000L);
-        if (!stale.isEmpty() && values.length > 0) {
-            if (!stale.equals(staleFor) || Ui.generation != staleGeneration) {
-                staleLine = Ui.trf("prices from {ago}", "ago", stale);
-                staleFor = stale;
-                staleGeneration = Ui.generation;
-            }
-            c.drawText(staleLine, cx, base + 38 * k, stalePaint);
+            c.drawText(playingBottom, cx - (bars + playingBottomWidth) / 2 + bars, h - 92 * k, statusPaint);
         }
     }
 

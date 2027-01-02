@@ -30,7 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
 
-/** Blue glass carousel for the TV remote. Banners are supplied by the installed apps. */
+/** Glass carousel for the TV remote. Banners are supplied by the installed apps. */
 final class RecentCarousel extends View {
     private static final class Visual {
         String name;
@@ -44,7 +44,8 @@ final class RecentCarousel extends View {
     private static final ExecutorService ART = Executors.newSingleThreadExecutor();
     private static final LruCache<String, Visual> ART_CACHE = new LruCache<>(8);
 
-    private final Consumer<RecentsActivity.Task> open;
+    private final Consumer<RecentTasks.Task> open;
+    private final Spoken spoken;
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final RectF rect = new RectF();
     private final Path clip = new Path();
@@ -54,8 +55,9 @@ final class RecentCarousel extends View {
     private final HashMap<String, Visual> visuals = new HashMap<>();
     private final TextPaint labelPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
-    private ArrayList<RecentsActivity.Task> tasks = new ArrayList<>();
+    private ArrayList<RecentTasks.Task> tasks = new ArrayList<>();
     private Shader background, glow, glass, rim, reflection, cardBackground;
+    private AppearanceColor appearance = AppearanceColor.BLUE;
     private Bitmap backdrop;
     private final RectF screen = new RectF();
     private int artGeneration;
@@ -64,10 +66,34 @@ final class RecentCarousel extends View {
     private float position;
     private float cardW, cardH, centerY, step, radius;
 
-    RecentCarousel(Context context, Consumer<RecentsActivity.Task> open) {
+    RecentCarousel(Context context, Consumer<RecentTasks.Task> open) {
         super(context);
         this.open = open;
         setFocusable(true);
+        setContentDescription(Ui.tr("Recent apps"));
+        spoken = new Spoken(this, new Spoken.Source() {
+            @Override public void items(java.util.List<Integer> out) {
+                for (int i = 1; i <= tasks.size(); i++) out.add(i);
+            }
+            @Override public String text(int id) {
+                return visual(tasks.get(id - 1).pkg).name + (id - 1 == selected ? Ui.tr(", selected") : "");
+            }
+            @Override public boolean bounds(int id, android.graphics.Rect out) {
+                if (id < 1 || id > tasks.size() || getWidth() == 0) return false;
+                float distance = id - 1 - position;
+                float center = getWidth() / 2f + distance * step;
+                float half = Math.abs(distance) < .5f ? cardW * .55f : cardW * .36f;
+                int left = Math.max(0, Math.min(getWidth() - 1, Math.round(center - half)));
+                int right = Math.max(left + 1, Math.min(getWidth(), Math.round(center + half)));
+                out.set(left, Math.round(centerY - cardH / 2), right, Math.round(centerY + cardH / 2));
+                return true;
+            }
+            @Override public int focused() { return tasks.isEmpty() ? -1 : selected + 1; }
+            @Override public void focus(int id) { select(id - 1); }
+            @Override public void click(int id) {
+                if (id >= 1 && id <= tasks.size()) open.accept(tasks.get(id - 1));
+            }
+        });
         camera.setLocation(0, 0, -16);
         for (int side = 0; side < 2; side++) {
             for (int angle = 0; angle <= 26; angle++) {
@@ -80,16 +106,16 @@ final class RecentCarousel extends View {
         }
     }
 
-    void setTasks(ArrayList<RecentsActivity.Task> tasks) {
+    void setTasks(ArrayList<RecentTasks.Task> tasks) {
         this.tasks = tasks;
         selected = 0;
         position = 0;
-        updateDescription();
+        spoken.focusMoved();
         invalidate();
         requestFocus();
         int generation = ++artGeneration;
         Context app = getContext().getApplicationContext();
-        for (RecentsActivity.Task task : tasks) {
+        for (RecentTasks.Task task : tasks) {
             final String pkg = task.pkg;
             visual(pkg);  // Placeholder until the package artwork has been decoded.
             ART.execute(() -> {
@@ -102,17 +128,17 @@ final class RecentCarousel extends View {
                 post(() -> {
                     if (generation != artGeneration) return;
                     visuals.put(pkg, result);
-                    updateDescription();
+                    spoken.focusMoved();
                     invalidate();
                 });
             });
         }
     }
 
-    boolean hasTasks(ArrayList<RecentsActivity.Task> other) {
+    boolean hasTasks(ArrayList<RecentTasks.Task> other) {
         if (tasks.size() != other.size()) return false;
         for (int i = 0; i < tasks.size(); i++) {
-            RecentsActivity.Task a = tasks.get(i), b = other.get(i);
+            RecentTasks.Task a = tasks.get(i), b = other.get(i);
             if (a.id != b.id || !a.component.equals(b.component)) return false;
         }
         return true;
@@ -125,6 +151,10 @@ final class RecentCarousel extends View {
     void openSelected() {
         if (!tasks.isEmpty()) open.accept(tasks.get(selected));
     }
+
+    void openFromRemote() { if (spoken.keyClick()) openSelected(); }
+
+    @Override public android.view.accessibility.AccessibilityNodeProvider getAccessibilityNodeProvider() { return spoken; }
 
     private void select(int index) {
         if (index == selected || index < 0 || index >= tasks.size()) return;
@@ -143,13 +173,7 @@ final class RecentCarousel extends View {
             position = selected;
             invalidate();
         }
-        updateDescription();
-        announceForAccessibility(visual(tasks.get(selected).pkg).name);
-    }
-
-    private void updateDescription() {
-        setContentDescription(tasks.isEmpty() ? Ui.tr("Recent apps")
-                : Ui.tr("Recent apps") + ", " + visual(tasks.get(selected).pkg).name);
+        spoken.focusMoved();
     }
 
     private Visual visual(String pkg) {
@@ -185,30 +209,49 @@ final class RecentCarousel extends View {
     }
 
     @Override protected void onSizeChanged(int w, int h, int oldw, int oldh) {
-        background = new LinearGradient(0, 0, w, h,
-                new int[]{0xff122e4b, 0xff0b1c30, 0xff050d18}, null, Shader.TileMode.CLAMP);
-        glow = new RadialGradient(w * .42f, h * .36f, w * .62f,
-                0x665ba8d6, 0x001671b2, Shader.TileMode.CLAMP);
-        glass = new LinearGradient(0, 0, w * .8f, h,
-                new int[]{0x30a6dcff, 0x1a538dbb, 0x291b4161, 0x2b6cb6e7}, null, Shader.TileMode.CLAMP);
-        rim = new LinearGradient(0, 0, w, h,
-                new int[]{0x99c2eaff, 0x266fb7e2, 0x297abde9, 0x8088cfff}, null, Shader.TileMode.CLAMP);
-        reflection = new RadialGradient(w * .5f, h * .705f, w * .32f,
-                0x554da9df, 0x001671b2, Shader.TileMode.CLAMP);
-        cardBackground = new LinearGradient(0, 0, w * .4f, h * .5f,
-                0xff3c80b7, 0xff172b4e, Shader.TileMode.CLAMP);
         cardW = w * .42f;
         cardH = cardW * 9 / 16;
         centerY = h * .43f;
         step = w * .245f;
         radius = Math.max(8, w * .008f);
         screen.set(0, 0, w, h);
+        updateBackdrop(w, h);
+    }
+
+    void refreshAppearance() {
+        Prefs.reload();
+        AppearanceColor selected = Prefs.appearanceColor();
+        if (selected == appearance) return;
+        appearance = selected;
+        updateBackdrop(getWidth(), getHeight());
+        invalidate();
+    }
+
+    private void updateBackdrop(int w, int h) {
+        if (w <= 0 || h <= 0) return;
+        background = new LinearGradient(0, 0, w, h,
+                new int[]{appearance.tint(0xff122e4b, appearance.glass), appearance.tint(0xff0b1c30, appearance.surface),
+                        appearance.lightSurface() ? appearance.surface : 0xff050d18}, null, Shader.TileMode.CLAMP);
+        glow = new RadialGradient(w * .42f, h * .36f, w * .62f,
+                appearance.tint(0x665ba8d6, appearance.glass), 0x001671b2, Shader.TileMode.CLAMP);
+        glass = new LinearGradient(0, 0, w * .8f, h,
+                new int[]{appearance.tint(0x30a6dcff, appearance.focus), appearance.tint(0x1a538dbb, appearance.glass),
+                        appearance.tint(0x291b4161, appearance.surface), appearance.tint(0x2b6cb6e7, appearance.detail)},
+                null, Shader.TileMode.CLAMP);
+        rim = new LinearGradient(0, 0, w, h,
+                new int[]{appearance.tint(0x99c2eaff, appearance.focus), appearance.tint(0x266fb7e2, appearance.detail),
+                        appearance.tint(0x297abde9, appearance.detail), appearance.tint(0x8088cfff, appearance.focus)},
+                null, Shader.TileMode.CLAMP);
+        reflection = new RadialGradient(w * .5f, h * .705f, w * .32f,
+                appearance.tint(0x554da9df, appearance.detail), 0x001671b2, Shader.TileMode.CLAMP);
+        cardBackground = new LinearGradient(0, 0, w * .4f, h * .5f,
+                appearance.tint(0xff3c80b7, appearance.glass), appearance.tint(0xff172b4e, appearance.surface),
+                Shader.TileMode.CLAMP);
         // Cache the stationary glass at screen resolution for crisp edges during navigation.
-        if (w > 0 && h > 0) {
+        if (backdrop == null || backdrop.getWidth() != w || backdrop.getHeight() != h) {
             backdrop = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-            Canvas cached = new Canvas(backdrop);
-            drawBackdrop(cached, w, h);
         }
+        drawBackdrop(new Canvas(backdrop), w, h);
     }
 
     private void drawBackdrop(Canvas c, int w, int h) {
@@ -242,7 +285,7 @@ final class RecentCarousel extends View {
         paint.setColor(0xffffffff);
         paint.setShader(null);
         if (backdrop != null) c.drawBitmap(backdrop, null, screen, paint);
-        paint.setColor(0xffeff7ff);
+        paint.setColor(appearance.foreground(0xffeff7ff));
         paint.setTextSize(h * .031f);
         paint.setTypeface(medium);
         paint.setTextAlign(Paint.Align.LEFT);
@@ -301,7 +344,7 @@ final class RecentCarousel extends View {
         c.restore();
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(abs < .5f ? radius * .45f : 1.5f);
-        paint.setColor(abs < .5f ? 0xffa5dcff : 0x99c4e1f8);
+        paint.setColor(appearance.tint(abs < .5f ? 0xffa5dcff : 0x99c4e1f8, appearance.focus));
         c.drawRoundRect(rect, radius, radius, paint);
         paint.setStyle(Paint.Style.FILL);
         c.restore();
@@ -315,7 +358,7 @@ final class RecentCarousel extends View {
     }
 
     private void drawSelectedTitle(Canvas c, int w, int h) {
-        paint.setColor(0xfff1f8ff);
+        paint.setColor(appearance.foreground(0xfff1f8ff));
         paint.setTextAlign(Paint.Align.CENTER);
         paint.setTypeface(medium);
         paint.setTextSize(h * .047f);

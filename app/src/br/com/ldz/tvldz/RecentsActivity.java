@@ -13,23 +13,11 @@ import android.widget.Toast;
 
 import java.io.IOException;
 import java.util.ArrayList;
-import java.util.HashSet;
-import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /** A remote-friendly view of the TV's recent tasks. Shell access is already used by memory cleanup. */
 public class RecentsActivity extends Activity {
-    private static final int MAX_RECENT_APPS = 5;
-    // Accessed on the main thread. Show the last result while ADB refreshes it.
-    private static ArrayList<Task> cachedTasks = new ArrayList<>();
-    private static final Pattern HEADER = Pattern.compile("(?m)^\\s*\\* Recent #\\d+: (?:Task|TaskRecord)\\{[^\\n]*?#(\\d+)[^\\n]*");
-    private static final Pattern COMPONENT = Pattern.compile("(?:realActivity=|cmp=)([a-zA-Z][a-zA-Z0-9_]*(?:\\.[a-zA-Z0-9_]+)+)/([a-zA-Z0-9_.$]+)");
-    static final class Task {
-        final int id;
-        final String pkg, component;
-        Task(int id, String pkg, String cls) { this.id = id; this.pkg = pkg; component = pkg + "/" + cls; }
-    }
+    // Keep the last successful list while Android refreshes it.
+    private static ArrayList<RecentTasks.Task> cachedTasks = new ArrayList<>();
     private RecentCarousel carousel;
     private TextView status;
     private boolean opening;
@@ -46,9 +34,11 @@ public class RecentsActivity extends Activity {
         status = new TextView(this);
         status.setText(Ui.tr("Loading recent apps…"));
         status.setTextSize(20);
-        status.setTextColor(0xffffffff);
+        status.setTextColor(Prefs.appearanceColor().foreground(0xffffffff));
         status.setGravity(Gravity.CENTER);
-        root.addView(status, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        FrameLayout.LayoutParams notice = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+        notice.bottomMargin = Math.round(22 * getResources().getDisplayMetrics().density);
+        root.addView(status, notice);
         setContentView(root);
         if (!cachedTasks.isEmpty()) {
             carousel.setTasks(cachedTasks);
@@ -64,10 +54,15 @@ public class RecentsActivity extends Activity {
         final int generation = ++loadGeneration;
         new Thread(() -> {
             try (Adb adb = Adb.connect(getApplicationContext(), 3000, null)) {
-                ArrayList<Task> tasks = parse(adb.shell("dumpsys activity recents"));
+                ArrayList<RecentTasks.Task> tasks = RecentTasks.parse(adb.shell("dumpsys activity recents"), getPackageName());
                 runOnUiThread(() -> {
                     loading = false;
                     if (isFinishing() || isDestroyed() || generation != loadGeneration) return;
+                    if (tasks == null) {
+                        showStatus(cachedTasks.isEmpty() ? Ui.tr("This TV could not list recent apps.")
+                                : Ui.tr("Showing the last available recent apps."));
+                        return;
+                    }
                     cachedTasks = tasks;
                     status.setText(Ui.tr("No recent apps."));
                     status.setVisibility(tasks.isEmpty() ? View.VISIBLE : View.GONE);
@@ -76,11 +71,18 @@ public class RecentsActivity extends Activity {
             } catch (IOException | RuntimeException e) {
                 runOnUiThread(() -> {
                     loading = false;
-                    if (!isFinishing() && !isDestroyed() && generation == loadGeneration && cachedTasks.isEmpty())
-                        status.setText(Ui.tr("Recent apps need TV debugging to be available."));
+                    if (!isFinishing() && !isDestroyed() && generation == loadGeneration) {
+                        showStatus(cachedTasks.isEmpty() ? Ui.tr("Recent apps need TV debugging to be available.")
+                                : Ui.tr("Showing the last available recent apps."));
+                    }
                 });
             }
         }, "recent-tasks").start();
+    }
+
+    private void showStatus(String message) {
+        status.setText(message);
+        status.setVisibility(View.VISIBLE);
     }
 
     @Override protected void onNewIntent(Intent intent) {
@@ -89,29 +91,10 @@ public class RecentsActivity extends Activity {
         if (SystemClock.uptimeMillis() - lastLoadAt > 750) load();
     }
 
-    static ArrayList<Task> parse(String dump) {
-        ArrayList<Task> tasks = new ArrayList<>();
-        Set<String> seen = new HashSet<>();
-        Matcher headers = HEADER.matcher(dump);
-        ArrayList<Integer> starts = new ArrayList<>(), ends = new ArrayList<>(), ids = new ArrayList<>();
-        while (headers.find()) {
-            starts.add(headers.start());
-            ends.add(headers.end());
-            try { ids.add(Integer.parseInt(headers.group(1))); } catch (NumberFormatException e) { ids.add(-1); }
-        }
-        for (int i = 0; i < starts.size() && tasks.size() < MAX_RECENT_APPS; i++) {
-            String block = dump.substring(starts.get(i), i + 1 < starts.size() ? starts.get(i + 1) : dump.length());
-            String header = dump.substring(starts.get(i), ends.get(i));
-            if (header.contains("type=home") || header.contains("type=recents") || header.contains("type=assistant")
-                    || block.contains("activityType=2 ") || block.contains("activityType=3 ")
-                    || block.contains("activityType=4 ") || block.contains("isAvailable=false")) continue;
-            Matcher component = COMPONENT.matcher(block);
-            if (!component.find()) continue;
-            String pkg = component.group(1);
-            if (pkg.equals(HomeMode.PKG) || ids.get(i) < 0 || !seen.add(pkg)) continue;
-            tasks.add(new Task(ids.get(i), pkg, component.group(2)));
-        }
-        return tasks;
+    @Override protected void onResume() {
+        super.onResume();
+        carousel.refreshAppearance();
+        status.setTextColor(Prefs.appearanceColor().foreground(0xffffffff));
     }
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
@@ -121,14 +104,14 @@ public class RecentsActivity extends Activity {
             if (event.getAction() == KeyEvent.ACTION_DOWN) {
                 if (code == KeyEvent.KEYCODE_DPAD_LEFT) carousel.move(-1);
                 else if (code == KeyEvent.KEYCODE_DPAD_RIGHT) carousel.move(1);
-                else if (event.getRepeatCount() == 0) carousel.openSelected();
+                else if (event.getRepeatCount() == 0) carousel.openFromRemote();
             }
             return true;
         }
         return super.dispatchKeyEvent(event);
     }
 
-    private void focusTask(Task task) {
+    private void focusTask(RecentTasks.Task task) {
         if (opening) return;
         opening = true;
         new Thread(() -> {

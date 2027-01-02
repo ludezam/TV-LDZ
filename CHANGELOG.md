@@ -1,3 +1,12 @@
+## 2.5.0
+
+- Acrescenta o tema Branco com texto escuro, preserva a foto de fundo e melhora o contraste da previsão na tela inicial. Azul LDZ segue como padrão entre as nove opções de cor.
+- Aplica as miniaturas maiores nos dois seletores de fundo e carrega fotos em segundo plano.
+- Permite continuar com as setas laterais na linha seguinte das grades. Melhora a leitura dos apps recentes pelo TalkBack.
+- Atualiza o ícone de Wi-Fi na tela inicial. O teste de velocidade ganha tela própria com botão Voltar e separa as medições de download e upload.
+- Ajusta o relógio do timer, as preferências compartilhadas e as atualizações de apps.
+- Remove as cotações e o código de migração do APK atual. Atualiza a validação do Android TV e a preparação dos APKs.
+
 ## 2.4.9
 
 - Corrige falhas no teste de velocidade com transferências menores e novas tentativas.
@@ -222,6 +231,3 @@
 - Remove Destaques e opções relacionadas, Widget tocando agora, Minhas fotos e o desenho decorativo de Wi‑Fi.
 - Mantém somente o relógio no topo da tela inicial.
 - Preserva as preferências antigas sem apagar as fotos guardadas no aparelho.
-
-
-

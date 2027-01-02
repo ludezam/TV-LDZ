@@ -58,13 +58,13 @@ import java.util.function.Consumer;
 /**
  * The home screen, styled after the Apple TV app with the macOS 27 glass:
  *  - at the top left, the "For You" title and the tabs (Explore, Movies, Shows); at the top right, icon-only glass
- *    buttons (Live TV, HDMI Inputs, Settings), with the focused one's name below it, and the small crypto quotes
+ *    buttons (Live TV, HDMI Inputs, Settings), with the focused one's name below it, and the active playback information
  *    (logo + price) at the right end of the tab row;
  *  - the fixed clock, date and weather header over the selected, bundled wallpaper;
  *  - at the bottom, the glass shelf with the apps (icons in each brand's color, like the tvOS Dock; the focused one
  *    grows);
  *  - ↓ on the shelf: everything moves up and the bottom drawer appears (inputs, shortcuts, weather for the next hours or days
- *    and quotes with the 24 h change); the background lightens (darkens at night). ↑ or Back closes it;
+ *    when enabled); the background lightens (darkens at night). ↑ or Back closes it;
  *  - from sunset to sunrise, a night look: dark background, smoked glass and white text.
  * Measurements are in a 1920×1080 space (k = width / 1920). The screen is split into layers so the TV's weak GPU only
  * redraws what changed.
@@ -94,7 +94,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final int COLUMNS = 5, VISIBLE_ROWS = 3;
     private static final float GRID_W = 300, GRID_H = 169, GRID_GAP = 40, GRID_ROW = 239, GRID_TOP = 196, GRID_RADIUS = 22;
     private static final int SMOKE = 0xFF111113, INK = 0xFF1C1C1E, WHITE = 0xFFF5F5F7;
-    private static final int UP_COLOR = 0xFF30D158, DOWN_COLOR = 0xFFFF453A;
     private static final long TOAST_MS = 6000, FADE_MS = 800;
     /** Blur radii of the shadow and shadowDeep paints (Shadows needs them to draw the same blur on older TVs). */
     private static final float SHADOW_BLUR = 26, DEEP_BLUR = 30;
@@ -107,7 +106,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private static final float WATCH_GAP = 40;
     private static final float L_TALL_W = 320, L_CARD_GAP = 40, L_BUTTON = 68, L_BUTTON_GAP = 20, L_BUTTON_CY = 103;
     private static final float L_PLATTER_TOP = 814, L_TILE_H = 126;
-    private static final float L_DATE_BASE = 330, L_CLOCK_BASE = 540, L_WEATHER_BASE = 626, L_QUOTES_BASE = 694;
+    private static final float L_DATE_BASE = 330, L_CLOCK_BASE = 540, L_WEATHER_BASE = 626, L_PLAYING_BASE = 694;
     private static final int L_INK = 0xFF1D1D1F, L_DIM = 0xFF6E6E73, L_FAINT = 0xFF8E8E93;
     private static String[] tabs;
     private static int tabsGeneration = -1;
@@ -116,6 +115,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private final Activity activity;
     private final Scene scene = new Scene();
+    private final AppearanceColor appearance = Prefs.appearanceColor();
     private final HomeData data;
     private final Recs recs;
     private final NowPlaying.Watch playing;
@@ -153,7 +153,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     // At the top: tabs (0 to 2) and icon-only buttons (3 to 5); the three cards
     private int tab, topIndex, cardIndex;
-    private int widgetIndex;    // with TalkBack on, the drawer's weather (0) or quotes (1) card can take the focus
+    private int widgetIndex;    // with TalkBack on, the weather card can take the focus
     private List<Recs.Pick> cards = new ArrayList<>();
     // The three tabs, then the round buttons at the top right (up to HomeApps.MAX_TOP).
     private final Spring[] topFocus = new Spring[3 + HomeApps.MAX_TOP];
@@ -200,8 +200,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private Paint menuTitlePaint, menuSubPaint, menuOptionPaint;
     private final RectF[] cardRects = new RectF[Recs.MAX_CARDS];
     private final List<HomeApps.Item> lightButtons = new ArrayList<>();
-    private Paint lTitle, lTab, lTabOn, lCardTitle, lCardMeta, lQuote, lTip, lDate, lClock, lWeather, lClockQuote;
+    private Paint lTitle, lTab, lTabOn, lCardTitle, lCardMeta, lStatus, lTip, lDate, lClock, lWeather, lClockStatus;
     private final Paint wifiPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path wifiWaves = makeWifiWaves();
     private final Path wifiPath = new Path();
     private ConnectivityManager wifiManager;
     private boolean wifiCallbackRegistered;
@@ -287,7 +288,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private int drawerInputs;          // how many leading items are inputs (the rest are shortcuts)
     private Spring[] drawerFocus = new Spring[0];
     private RectF[] drawerRects = new RectF[0];
-    private final RectF weatherCard = new RectF(), quotesCard = new RectF();
+    private final RectF weatherCard = new RectF();
     private final Spring drawer = new Spring(0.46f, 0.92f, 0);
     private boolean drawerOpen;
     private int drawerIndex;
@@ -324,9 +325,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private long clockMinute = -1;
     private boolean okDown, backDown;
 
-    private Paint labelPaint, metaPaint, clockPaint, buttonPaint, capsuleText, tipPaint, quotePaint, staleQuote;
-    private Paint rowTitle, drawerLabel, cardTitle, cardText, cardDim, cardDimRight, bigTemp, hourPaint, hourTemp, dayLow;
-    private Paint pricePaint, changePaint, sheetTitle;
+    private Paint labelPaint, metaPaint, clockPaint, buttonPaint, capsuleText, tipPaint;
+    private Paint rowTitle, drawerLabel, cardTitle, cardText, cardDim, bigTemp, hourPaint, hourTemp, dayLow;
+    private Paint sheetTitle;
     private TextPaint titlePaint, gridLabel, toastPaint;
     private final Paint bitmapPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
     private final Paint imagePaint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.DITHER_FLAG);
@@ -354,15 +355,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private float veilAmount = -1;
     private int veilColor;
     private HomeData.Weather textWeather;
-    private long textPricesAt = -1, textMinute = -1;
     private int textPrefs = -1;
     private boolean clock24;
     private String textLanguage;
-    private String weatherTitle, nowTemp, highLow, sunriseText, sunsetText, staleText;
+    private String weatherTitle, nowTemp, highLow, sunriseText, sunsetText;
     private final String[] hourText = new String[6], hourTempText = new String[6];
     private final String[] dayText = new String[5], dayMaxText = new String[5], dayMinText = new String[5];
     private boolean textDays;   // the weather card shows the next days (Home Settings → Forecast) and has them
-    private final String[] priceText = new String[HomeData.COINS.length], changeText = new String[HomeData.COINS.length];
 
     /** What the hero shows: a recommendation or, without any, the date, the time and the weather. */
     private static final class Hero {
@@ -731,7 +730,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         clockMinute = -1;
         updateClock();
         Symbols.warm(getContext(), "bell", 26 * k);
-        Symbols.warm(getContext(), "bedtime", 21 * k);   // the sleep timer's "Off in", at lQuote's size
+        Symbols.warm(getContext(), "bedtime", 21 * k);   // the sleep timer's "Off in", at lStatus's size
         layoutShelf();
         layoutStatus();
         layoutDrawer();
@@ -762,29 +761,24 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lCardTitle = Ui.text(Ui.semibold, 31 * k, L_INK);
         lCardTitle.setLetterSpacing(0.012f);
         lCardMeta = Ui.text(Ui.medium, 25 * k, L_DIM);
-        lQuote = Ui.numbers(Ui.regular, 21 * k, L_FAINT);
+        lStatus = Ui.numbers(Ui.regular, 21 * k, L_FAINT);
         lTip = Ui.text(Ui.semibold, 25 * k, L_INK);
         lTip.setTextAlign(Paint.Align.CENTER);
         lDate = Ui.text(Ui.semibold, 34 * k, L_DIM);
         lClock = Ui.numbers(Ui.light, (Config.CUSTOM_SKIN ? 100 : 200) * k, L_INK);
         lClock.setLetterSpacing(-0.01f);
         lWeather = Ui.text(Ui.medium, (Config.CUSTOM_SKIN ? 27 : 34) * k, L_DIM);
-        if (Config.CUSTOM_SKIN) {
+        if (Config.CUSTOM_SKIN && !appearance.lightSurface()) {
             for (Paint p : new Paint[] {lDate, lClock, lWeather})
                 p.setShadowLayer(24 * k, 0, 2 * k, 0xB0000000);
         }
-        lClockQuote = Ui.numbers(Ui.medium, 28 * k, L_DIM);
+        lClockStatus = Ui.numbers(Ui.medium, 28 * k, L_DIM);
         lightGradient = tintShade = null;
         buttonPaint = Ui.text(Ui.semibold, 29 * k, INK);
         capsuleText = Ui.numbers(Ui.medium, 29 * k, 0xF2FFFFFF);
         tipPaint = Ui.text(Ui.semibold, 25 * k, 0xF2FFFFFF);
         tipPaint.setTextAlign(Paint.Align.CENTER);
         tipPaint.setShadowLayer(16 * k, 0, 1 * k, 0x99000000);
-        // Quotes: a subtle detail, smaller and dimmer than the rest.
-        quotePaint = Ui.numbers(Ui.regular, 21 * k, 0xB8FFFFFF);
-        quotePaint.setShadowLayer(14 * k, 0, 1 * k, 0x99000000);
-        staleQuote = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
-        staleQuote.setTextAlign(Paint.Align.RIGHT);
         rowTitle = Ui.text(Ui.semibold, 25 * k, 0xB3FFFFFF);
         lTip.setShadowLayer(10 * k, 0, 2 * k, 0xFF000000);
         rowTitle.setShadowLayer(10 * k, 0, 2 * k, 0xFF000000);
@@ -793,8 +787,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         cardTitle = Ui.text(Ui.semibold, 25 * k, 0xB3FFFFFF);
         cardText = Ui.text(Ui.medium, 29 * k, 0xF2FFFFFF);
         cardDim = Ui.numbers(Ui.medium, 23 * k, 0xADFFFFFF);
-        cardDimRight = Ui.text(Ui.medium, 21 * k, 0x99FFFFFF);
-        cardDimRight.setTextAlign(Paint.Align.RIGHT);
         bigTemp = Ui.numbers(Ui.light, 100 * k, 0xFFFFFFFF);
         hourPaint = Ui.numbers(Ui.medium, 22 * k, 0xADFFFFFF);
         hourPaint.setTextAlign(Paint.Align.CENTER);
@@ -802,10 +794,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         hourTemp.setTextAlign(Paint.Align.CENTER);
         dayLow = Ui.numbers(Ui.medium, 22 * k, 0xADFFFFFF);
         dayLow.setTextAlign(Paint.Align.CENTER);
-        pricePaint = Ui.numbers(Ui.medium, 26 * k, 0xF2FFFFFF);
-        pricePaint.setTextAlign(Paint.Align.RIGHT);
-        changePaint = Ui.numbers(Ui.semibold, 21 * k, 0xFFFFFFFF);
-        changePaint.setTextAlign(Paint.Align.CENTER);
         sheetTitle = Ui.text(Ui.displaySemibold, 40 * k, 0xFFFFFFFF);
         sheetTitle.setTextAlign(Paint.Align.CENTER);
         gridLabel = new TextPaint(Ui.text(Ui.medium, 24 * k, 0x99FFFFFF));
@@ -1123,6 +1111,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** The plain background's colour at height y (0 = top, 1 = bottom), as drawLightSky draws it. */
     private int plainAt(float y, int card) {
+        if (appearance.lightSurface()) return appearance.surface;
         if (!continueMode()) return blend(0xFFEBEBF0, 0xFF141416, night);
         return blend(tintColor(card), 0xFF000000, 0.2f * y);   // under drawTint's shade
     }
@@ -1134,9 +1123,12 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** The day glass's colour: white, or in Continue Watching white with a little of the background's tint. */
     private int glassLight() {
-        if (!continueMode()) return 0xFFFFFFFF;
-        return blend(0xFFFFFFFF, blend(tintFrom, tintTo, Ui.clamp(tintMix.value)), 0.18f);
+        int light = appearance.tint(0xFFFFFFFF, blend(0xFFFFFFFF, appearance.focus, 0.34f));
+        if (!continueMode()) return light;
+        return blend(light, blend(tintFrom, tintTo, Ui.clamp(tintMix.value)), 0.18f);
     }
+
+    private int glassDark() { return appearance.tint(SMOKE, appearance.surface); }
 
     /** What the frosted glass shows (drawer, toasts): the blurred photo, darkened at night. */
     private int[] frostOf(Backdrop b) {
@@ -1201,7 +1193,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     /** How dark it is: 0 = day, 1 = night (in between during the transition). */
     private float dark() {
-        return night;
+        return appearance.lightSurface() ? 0 : night;
     }
 
     /** The day color or the night color, depending on the night value (blended during the transition). */
@@ -1220,46 +1212,45 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         lTabOn.setColor(tone(L_INK, WHITE));
         lCardTitle.setColor(tone(L_INK, WHITE));
         lCardMeta.setColor(tone(L_DIM, 0xFF98989D));
-        lQuote.setColor(tone(L_FAINT, 0xB8FFFFFF));
-        lTip.setColor(Config.CUSTOM_SKIN ? WHITE : tone(L_INK, WHITE));
+        lStatus.setColor(appearance.lightSurface() ? 0xFF55555A : tone(L_FAINT, 0xB8FFFFFF));
+        lTip.setColor(Config.CUSTOM_SKIN && !appearance.lightSurface() ? WHITE : tone(L_INK, WHITE));
         lDate.setColor(tone(L_DIM, 0xFF98989D));
         lClock.setColor(tone(L_INK, WHITE));
         lWeather.setColor(tone(L_DIM, 0xFF98989D));
-        if (Config.CUSTOM_SKIN) {
+        if (Config.CUSTOM_SKIN && !appearance.lightSurface()) {
             lDate.setColor(WHITE);
             lClock.setColor(WHITE);
             lWeather.setColor(WHITE);
         }
-        lClockQuote.setColor(tone(L_DIM, 0xFF98989D));
-        staleQuote.setColor(tone(L_FAINT, 0x99FFFFFF));
+        lClockStatus.setColor(tone(L_DIM, 0xFF98989D));
         if (continueMode()) applyWatchContrast();
     }
 
-    private int watchTextBg, watchQuoteBg, watchTitleInk, watchMetaInk, watchQuoteInk;
-    private int watchTitleColor, watchMetaColor, watchQuoteColor;
+    private int watchTextBg, watchStatusBg, watchTitleInk, watchMetaInk, watchStatusInk;
+    private int watchTitleColor, watchMetaColor, watchStatusColor;
     private boolean watchColorsReady;
 
     /** Contrast changes only with the background or the day/night text colours. */
     private void applyWatchContrast() {
         int card = blend(tintFrom, tintTo, Ui.clamp(tintMix.value));
         int behind = plainAt((L_CARDS_TOP + WatchArt.H + 70) * k / Math.max(1, h), card);
-        int quoteBg = plainAt((L_TABBAR_TOP + L_TABBAR_H / 2) * k / Math.max(1, h), card);
-        int title = lCardTitle.getColor(), meta = lCardMeta.getColor(), quote = lQuote.getColor();
-        if (!watchColorsReady || behind != watchTextBg || quoteBg != watchQuoteBg
-                || title != watchTitleInk || meta != watchMetaInk || quote != watchQuoteInk) {
+        int statusBg = plainAt((L_TABBAR_TOP + L_TABBAR_H / 2) * k / Math.max(1, h), card);
+        int title = lCardTitle.getColor(), meta = lCardMeta.getColor(), statusInk = lStatus.getColor();
+        if (!watchColorsReady || behind != watchTextBg || statusBg != watchStatusBg
+                || title != watchTitleInk || meta != watchMetaInk || statusInk != watchStatusInk) {
             watchTextBg = behind;
-            watchQuoteBg = quoteBg;
+            watchStatusBg = statusBg;
             watchTitleInk = title;
             watchMetaInk = meta;
-            watchQuoteInk = quote;
+            watchStatusInk = statusInk;
             watchTitleColor = readable(title, behind);
             watchMetaColor = readable(meta, behind);
-            watchQuoteColor = readable(quote, quoteBg);
+            watchStatusColor = readable(statusInk, statusBg);
             watchColorsReady = true;
         }
         lCardTitle.setColor(watchTitleColor);
         lCardMeta.setColor(watchMetaColor);
-        lQuote.setColor(watchQuoteColor);
+        lStatus.setColor(watchStatusColor);
     }
 
     private boolean tickBackgroundFade(long up) {
@@ -1410,7 +1401,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         statusDirty = true;
     }
 
-    // MARK: - Quotes and shelf
+    // MARK: - Playback and shelf
 
     private void setShelf(List<HomeApps.Item> list) {
         wake();
@@ -1486,45 +1477,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             shadows.draw(c, tmp, radius, SHADOW_BLUR * k, shadow);
         }
         // White glass by day; smoked glass at night.
-        scene.liquid(c, platterRect, radius, tone(glassLight(), SMOKE), tone(Config.CUSTOM_SKIN ? 0.32f : 0.42f, 0.12f), tone(0.03f, 0.08f),
+        scene.liquid(c, platterRect, radius, tone(glassLight(), glassDark()), tone(Config.CUSTOM_SKIN ? 0.32f : 0.42f, 0.12f), tone(0.03f, 0.08f),
                 tone(30, 34) * k, tone(22, 28) * k, tone(0.65f, 0.95f), Config.CUSTOM_SKIN && night < 0.5f ? 0.86f : 1);
     }
 
-    /** The quotes row's text and sizes, for one set of coins, prices and text size. */
-    private final class Quotes {
-        final int[] coins;
-        final double[] prices;
-        final float size, cap, halfCap;
-        final String[] values;
-        final float[] glyphs, widths;
-
-        Quotes(int[] coins, double[] all, Paint text) {
-            this.coins = coins;
-            size = text.getTextSize();
-            cap = Ui.cap(text);
-            halfCap = Ui.halfCap(text);
-            int n = coins.length;
-            prices = new double[n];
-            values = new String[n];
-            glyphs = new float[n];
-            widths = new float[n];
-            for (int i = 0; i < n; i++) {
-                prices[i] = all[coins[i]];
-                values[i] = HomeData.compact(prices[i]);
-                glyphs[i] = Glyphs.width(getContext(), HomeData.COINS[coins[i]], cap);
-                widths[i] = text.measureText(values[i]);
-            }
-        }
-
-        boolean matches(int[] now, double[] all, float textSize) {
-            if (now != coins || textSize != size) return false;
-            for (int i = 0; i < coins.length; i++) if (Double.compare(all[coins[i]], prices[i]) != 0) return false;
-            return true;
-        }
-    }
-
-    private Quotes quotes;
-    // What's playing, cut to fit the tab row and the clock's row: once per title, never while drawing.
     private String playingTab, playingClock;
     private float playingTabWidth, playingTabCap, playingClockCap;
     private final RectF barRect = new RectF();
@@ -1576,71 +1532,44 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     private void fitPlaying() {
         String now = playing.text;
-        if (now == null || lQuote == null) {
+        if (now == null || lStatus == null) {
             playingTab = playingClock = null;
             return;
         }
-        fitPaint.set(lQuote);
+        fitPaint.set(lStatus);
         playingTab = TextUtils.ellipsize(now, fitPaint, 640 * k, TextUtils.TruncateAt.END).toString();
-        playingTabWidth = lQuote.measureText(playingTab);
-        playingTabCap = Ui.cap(lQuote);
-        playingClockCap = Ui.cap(lClockQuote);
-        fitPaint.set(lClockQuote);
+        playingTabWidth = lStatus.measureText(playingTab);
+        playingTabCap = Ui.cap(lStatus);
+        playingClockCap = Ui.cap(lClockStatus);
+        fitPaint.set(lClockStatus);
         playingClock = TextUtils.ellipsize(now, fitPaint, (CONTENT_R - MARGIN - 60) * k, TextUtils.TruncateAt.END).toString();
     }
 
-    /** Coin logo + price in the configured currency, in a row at the right end of the tab bar. */
-    private void drawQuotes(Canvas c) {
+    /** Media playing in another app, at the right end of the tab bar. */
+    private void drawPlaying(Canvas c) {
         boolean clock = clockMode();
         // At the right margin, under the round buttons: the shelf's glass is narrower and centred with few apps.
         float right = CONTENT_R * k;
         applyTone();
-        Paint text = clock ? lClockQuote : lQuote;
-        // The corner buttons' names appear in this row: the quotes fade out while one of them has focus.
+        Paint text = clock ? lClockStatus : lStatus;
+        // The corner buttons' names appear in this row: the playback description fades out while one of them has focus.
         float fade = 1;
         for (int i = 3; i < 3 + lightButtons.size() && !clock; i++) fade = Math.min(fade, 1 - Ui.clamp(topFocus[i].value));
         if (fade <= 0.01f) return;
         int textColor = text.getColor();
         text.setColor(Ui.alpha(textColor, fade));
-        // What an app is playing takes the quotes' place while it plays.
         String line = clock ? playingClock : playingTab;
         if (line != null) {
             float cap = clock ? playingClockCap : playingTabCap, gap = cap * 0.6f;
-            float base = clock ? L_QUOTES_BASE * k : (L_TABBAR_TOP + L_TABBAR_H / 2) * k + cap / 2;
+            float base = clock ? L_PLAYING_BASE * k : (L_TABBAR_TOP + L_TABBAR_H / 2) * k + cap / 2;
             float x = clock ? MARGIN * k : right - playingTabWidth - gap - NowPlaying.barsWidth(cap);
+            drawWhiteLabelPanel(c, x, base - cap, x + NowPlaying.barsWidth(cap) + gap + text.measureText(line), base);
             NowPlaying.drawBars(c, x, base, cap, text, SystemClock.uptimeMillis() < barsUntil, barRect);
             c.drawText(line, x + NowPlaying.barsWidth(cap) + gap, base, text);
             text.setColor(textColor);
             return;
         }
-        // One read of the list, so n always matches the coins drawn below.
-        int[] coins = HomeData.active();
-        int n = coins.length;
-        if (n == 0) { text.setColor(textColor); return; }
-        // Measured once per set of prices: this row is redrawn on every frame of the cards' focus animation, and
-        // measuring text there cost ~3 ms a frame on a Mi Box 3.
-        Quotes q = quotes;
-        if (q == null || !q.matches(coins, data.prices, text.getTextSize())) {
-            q = quotes = new Quotes(coins, data.prices, text);
-        }
-        // On the tab row, at the right.
-        float base = clock ? L_QUOTES_BASE * k : (L_TABBAR_TOP + L_TABBAR_H / 2) * k + q.halfCap;
-        float cap = q.cap, gap = (clock ? 8 : 6) * k, spacing = (clock ? 32 : 24) * k;
-        float total = spacing * (n - 1);
-        for (int i = 0; i < n; i++) total += q.glyphs[i] + gap + q.widths[i];
-        float x = clock ? MARGIN * k : right - total;
-        int coinColor = clock ? text.getColor() : Ui.alpha(tone(0xB38E8E93, 0x8CFFFFFF), fade);
-        for (int i = 0; i < n; i++) {
-            Glyphs.coin(getContext(), c, HomeData.COINS[coins[i]], x + q.glyphs[i] / 2, base - cap / 2, cap, coinColor);
-            x += q.glyphs[i] + gap;
-            c.drawText(q.values[i], x, base, text);
-            x += q.widths[i] + spacing;
-        }
         text.setColor(textColor);
-        String stale = HomeData.staleness(data.pricesAt, 5 * 60_000L);
-        if (stale.isEmpty()) return;
-        if (clock) c.drawText(stale, x - spacing + 24 * k + staleQuote.measureText(stale), base, staleQuote);
-        else c.drawText(stale, right - total - 24 * k, base, staleQuote);
     }
 
     private void drawTiles(Canvas c) {
@@ -1905,13 +1834,9 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             snap(drawerRects[i]);
             x += tw + gap;
         }
-        float cardsTop = CARDS_TOP * k, split = left + (right - left) * 0.585f;
-        boolean wx = Prefs.weather(), qt = Prefs.quotes() && HomeData.active().length > 0;
-        // A card that is off gives its room to the other one.
-        weatherCard.set(left, cardsTop, qt ? split - 16 * k : right, cardsTop + CARDS_H * k);
-        quotesCard.set(wx ? split + 16 * k : left, cardsTop, right, cardsTop + CARDS_H * k);
+        float cardsTop = CARDS_TOP * k;
+        weatherCard.set(left, cardsTop, right, cardsTop + CARDS_H * k);
         snap(weatherCard);
-        snap(quotesCard);
         // The symbols at their sizes at rest and focused: drawing them never scales one.
         for (HomeApps.Item it : drawerItems) {
             Symbols.warm(getContext(), it.symbol, 34 * k);
@@ -1958,25 +1883,29 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             scene.glass(c, r, radius, glassLight(), lightTint, 0, 0, 0.02f, 1,
                     (Config.CUSTOM_SKIN ? 0.86f : 1f) * (1 - dk));
         }
-        if (dk > 0.001f) scene.glass(c, r, radius, SMOKE, 0.4f, 0, 0, 0.02f, 1, dk);
+        if (dk > 0.001f) scene.glass(c, r, radius, glassDark(), 0.4f, 0, 0, 0.02f, 1, dk);
     }
 
     private void drawerCard(Canvas c, RectF r) {
         drawerGlass(c, r, 30 * k, 0.72f, 0x1A000000, 10 * k);
+        if (appearance.lightSurface()) {
+            fill.setShader(null);
+            fill.setColor(0xE8F7FAFF);
+            c.drawRoundRect(r, 30 * k, 30 * k, fill);
+        }
     }
 
     private void drawDrawer(Canvas c) {
         if (drawerItems.isEmpty()) return;
         rowTitle.setColor(Config.CUSTOM_SKIN ? WHITE : tone(L_DIM, 0xB3FFFFFF));
-        cardTitle.setColor(tone(L_DIM, 0xB3FFFFFF));
+        cardTitle.setColor(appearance.lightSurface() ? L_INK : tone(L_DIM, 0xB3FFFFFF));
         cardText.setColor(drawerInk(0.95f));
-        cardDim.setColor(tone(L_DIM, 0xADFFFFFF));
-        cardDimRight.setColor(tone(L_FAINT, 0x99FFFFFF));
+        int weatherDetail = appearance.lightSurface() ? 0xFF293749 : tone(L_DIM, 0xADFFFFFF);
+        cardDim.setColor(weatherDetail);
         bigTemp.setColor(drawerInk(1));
-        hourPaint.setColor(tone(L_DIM, 0xADFFFFFF));
+        hourPaint.setColor(weatherDetail);
         hourTemp.setColor(drawerInk(0.95f));
-        dayLow.setColor(tone(L_DIM, 0xADFFFFFF));
-        pricePaint.setColor(drawerInk(0.95f));
+        dayLow.setColor(weatherDetail);
         float titleBase = ROW_TITLE * k;
         Paint.Align titleAlign = rowTitle.getTextAlign();
         rowTitle.setTextAlign(Paint.Align.CENTER);
@@ -1996,7 +1925,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < drawerItems.size(); i++) if (i != top) drawDrawerTile(c, i);
         if (top >= 0) drawDrawerTile(c, top);
         if (Prefs.weather()) drawWeatherCard(c, weatherCard);
-        if (Prefs.quotes() && HomeData.active().length > 0) drawQuotesCard(c, quotesCard);
     }
 
     /** Square drawer button: symbol and name; an input with no device is dimmed. Focused: white, with dark text. */
@@ -2110,31 +2038,13 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             sunriseText = Ui.trf("Sunrise {time}", "time", Ui.time(wx.sunrise));
             sunsetText = Ui.trf("Sunset {time}", "time", Ui.time(wx.sunset));
         }
-        long minute = System.currentTimeMillis() / 60_000;
-        if (data.pricesAt != textPricesAt || minute != textMinute || settings) {
-            textPricesAt = data.pricesAt;
-            textMinute = minute;
-            String stale = HomeData.staleness(data.pricesAt, 5 * 60_000L);
-            staleText = stale.isEmpty() ? Ui.tr("24h change") : Ui.trf("quotes|{ago}", "ago", stale);
-            for (int i = 0; i < HomeData.COINS.length; i++) {
-                priceText[i] = HomeData.brl(data.prices[i]);
-                changeText[i] = HomeData.change(data.changes[i]);
-            }
-        }
     }
 
     private float sunItem(Canvas c, String symbol, String label, float x, float base) {
         float size = 22 * k, sw = Symbols.width(getContext(), symbol, size);
-        Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(cardDim), size, tone(L_DIM, 0xB3FFFFFF));
+        Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(cardDim), size, cardDim.getColor());
         c.drawText(label, x + sw + 10 * k, base, cardDim);
         return x + sw + 10 * k + cardDim.measureText(label);
-    }
-
-    /** Prices in the configured currency with the 24 h change (green/red, like Apple's Stocks app). */
-    private void drawQuotesCard(Canvas c, RectF r) {
-        drawerCard(c, r);
-        if (Ui.LEGACY) quotesSnapshot.draw(c, r, drawerCardsKey(), cc -> drawPrices(cc, r));
-        else drawPrices(c, r);
     }
 
     /**
@@ -2142,7 +2052,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
      * sunrise and sunset, "12 min ago").
      */
     private String drawerCardsKey() {
-        return data.weatherAt + "|" + data.pricesAt + "|" + Prefs.version + "|" + Ui.language + "|"
+        return data.weatherAt + "|" + Prefs.version + "|" + Ui.language + "|"
                 + Float.floatToIntBits(dark()) + "|" + System.currentTimeMillis() / 60_000;
     }
 
@@ -2172,33 +2082,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
     }
 
-    private final Snapshot weatherSnapshot = new Snapshot(), quotesSnapshot = new Snapshot();
-
-    private void drawPrices(Canvas c, RectF r) {
-        float x = r.left + 34 * k, right = r.right - 34 * k;
-        refreshDrawerText();
-        c.drawText(Ui.tr("Crypto"), x, r.top + 54 * k, cardTitle);
-        c.drawText(staleText, right, r.top + 54 * k, cardDimRight);
-        float cap = Ui.cap(cardText);
-        int[] coins = HomeData.active();
-        for (int j = 0; j < coins.length; j++) {
-            int i = coins[j];
-            float base = r.top + (110 + 52 * j) * k, mid = base - cap / 2;
-            float gw = Glyphs.width(getContext(), HomeData.COINS[i], cap);
-            Glyphs.coin(getContext(), c, HomeData.COINS[i], x + 14 * k, mid, cap, tone(L_DIM, 0xCCFFFFFF));
-            c.drawText(HomeData.coinName(i), x + Math.max(gw, 28 * k) / 2 + 30 * k, base, cardText);
-            c.drawText(priceText[i], right - 128 * k, base, pricePaint);
-            double change = data.changes[i];
-            if (Double.isNaN(change)) continue;
-            int color = change >= 0 ? tone(0xFF248A3D, UP_COLOR) : tone(0xFFD70015, DOWN_COLOR);
-            tmp.set(right - 108 * k, mid - 17 * k, right, mid + 17 * k);
-            fill.setShader(null);
-            fill.setColor(Ui.alpha(color, 0.2f));
-            c.drawRoundRect(tmp, 17 * k, 17 * k, fill);
-            changePaint.setColor(color);
-            c.drawText(changeText[i], tmp.centerX(), mid + Ui.halfCap(changePaint), changePaint);
-        }
-    }
+    private final Snapshot weatherSnapshot = new Snapshot();
 
     // MARK: - Focus
 
@@ -2308,7 +2192,8 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     }
 
     private void drawSheet(Canvas c) {
-        c.drawColor(0xA8000000);
+        c.drawColor(appearance.lightSurface() ? appearance.surface : 0xA8000000);
+        sheetTitle.setColor(appearance.foreground(0xFFFFFFFF));
         float shift = scroll.value * GRID_ROW * k;
         c.drawText(Ui.tr("All Apps"), w / 2f, 124 * k - shift, sheetTitle);
         int n = others.size();
@@ -2330,7 +2215,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
             float f = gridFocus[i].value;
             drawCard(c, others.get(i), gridCell, GRID_RADIUS * k, f, 0.08f);
             if (sheetOpen && i == gridIndex) focusedCell.set(cell);
-            gridLabel.setColor(blend(0x99FFFFFF, 0xFFFFFFFF, Ui.clamp(f)));
+            gridLabel.setColor(appearance.foreground(blend(0x99FFFFFF, 0xFFFFFFFF, Ui.clamp(f))));
             c.drawText(gridLabels[i], gridCell.centerX(), gridCell.bottom + (40 + 6 * f) * k, gridLabel);
         }
     }
@@ -2423,7 +2308,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float left = Math.max((w - tw) / 2f - padX, Math.min(titleRight + 40 * k, w - tw - 2 * padX - MARGIN * k));
         tmp.set(left, toastTop, left + tw + 2 * padX, toastTop + th + 2 * padY);
         int save = c.saveLayerAlpha(tmp.left - 4, tmp.top - 4, tmp.right + 4, tmp.bottom + 4, Math.round(255 * a));
-        scene.glass(c, tmp, Math.min(tmp.height() / 2, 32 * k), SMOKE, 0.55f, 0, 0, 0.02f, 1);
+        scene.glass(c, tmp, Math.min(tmp.height() / 2, 32 * k), glassDark(), 0.55f, 0, 0, 0.02f, 1);
         Symbols.draw(getContext(), c, "bell", tmp.left + padX + iconW / 2, tmp.centerY(), icon, 0xEBFFFFFF);
         c.translate(tmp.left + padX + iconW + 16 * k, tmp.top + padY);
         toast.draw(c);
@@ -2703,16 +2588,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
     private void moveGrid(int dx, int dy) {
         int n = others.size();
         if (n == 0) return;
-        int r = gridIndex / COLUMNS, col = gridIndex % COLUMNS;
-        int rows = (n + COLUMNS - 1) / COLUMNS;
-        int next = gridIndex;
-        if (dx != 0) {
-            int candidate = gridIndex + dx;
-            if (candidate >= 0 && candidate < n && candidate / COLUMNS == r) next = candidate;
-        } else {
-            int targetRow = r + dy;
-            if (targetRow >= 0 && targetRow < rows) next = Math.min(n - 1, targetRow * COLUMNS + col);
-        }
+        int next = GridFocus.move(gridIndex, n, COLUMNS, dx, dy);
         if (next == gridIndex) return;
         gridIndex = next;
         retargetGrid(false);
@@ -3101,7 +2977,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
 
     // MARK: - TalkBack: every reachable item as a virtual node (Spoken). Id = group * 1000 + index + 1.
 
-    /** The drawer's weather (0) and quotes (1) cards: read by TalkBack, never focused by the remote. */
+    /** The weather card is read by TalkBack. */
     private static final int GRID = 9, WIDGETS = 8, MENU_ITEMS = 10;
 
     private static int a11yId(int group, int index) {
@@ -3127,7 +3003,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = shelfFirst; i < Math.min(shelf.size(), shelfFirst + shelfVisible); i++) out.add(a11yId(Z_SHELF, i));
         for (int i = 0; i < drawerItems.size(); i++) out.add(a11yId(Z_DRAWER, i));
         if (drawerOpen && Prefs.weather()) out.add(a11yId(WIDGETS, 0));
-        if (drawerOpen && Prefs.quotes() && HomeData.active().length > 0) out.add(a11yId(WIDGETS, 1));
     }
 
     private String a11yText(int id) {
@@ -3159,7 +3034,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 }
                 return label(shelf, i);
             case Z_DRAWER: return label(drawerItems, i);
-            case WIDGETS: return i == 0 ? weatherText() : quotesText();
+            case WIDGETS: return weatherText();
             default: return "";
         }
     }
@@ -3213,7 +3088,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 break;
             case WIDGETS:
                 if (!drawerOpen) return false;
-                a11yRect.set(i == 0 ? weatherCard : quotesCard);
+                a11yRect.set(weatherCard);
                 dy = 0;
                 break;
             default:
@@ -3252,12 +3127,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
     }
 
-    /** The drawer's widgets that are on (0 weather, 1 quotes), with the drawer open. */
+    /** The weather widget is available when the drawer is open. */
     private List<Integer> widgets() {
         List<Integer> out = new ArrayList<>();
         if (!drawerOpen) return out;
         if (Prefs.weather()) out.add(0);
-        if (Prefs.quotes() && HomeData.active().length > 0) out.add(1);
         return out;
     }
 
@@ -3370,19 +3244,6 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         if (wx.sunrise != 0) s.append(' ').append(Ui.trf("talkback|Sunrise {time}", "time", Ui.time(wx.sunrise))).append('.');
         if (wx.sunset != 0) s.append(' ').append(Ui.trf("Sunset {time}", "time", Ui.time(wx.sunset))).append('.');
-        return s.toString();
-    }
-
-    /** The quotes card as TalkBack reads it: each coin with its price and 24 h change. */
-    private String quotesText() {
-        StringBuilder s = new StringBuilder(Ui.tr("Crypto"));
-        String stale = HomeData.staleness(data.pricesAt, 5 * 60_000L);
-        s.append(", ").append(stale.isEmpty() ? Ui.tr("24h change") : Ui.trf("quotes|{ago}", "ago", stale)).append('.');
-        for (int i : HomeData.active()) {
-            s.append(' ').append(HomeData.coinName(i)).append(' ').append(HomeData.brl(data.prices[i]));
-            if (!Double.isNaN(data.changes[i])) s.append(", ").append(HomeData.change(data.changes[i]));
-            s.append('.');
-        }
         return s.toString();
     }
 
@@ -4094,7 +3955,11 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         android.graphics.ColorFilter v = veil(tone(0.32f, 0.42f) * Ui.clamp(drawer.value), blend(0xFFFFFFFF, 0xFF000000, night));
         if (bgTo == null || (fading && bgFrom == null)) {
             fill.setColorFilter(v);
-            if (Config.CUSTOM_SKIN && !continueMode()) {
+            if (appearance.lightSurface()) {
+                fill.setShader(null);
+                fill.setColor(appearance.surface);
+                c.drawRect(screen, fill);
+            } else if (Config.CUSTOM_SKIN && !continueMode()) {
                 // The personalized skin's clock and weather use white ink. Keep the first frame black while its
                 // bundled wallpaper is decoded, instead of showing the standard light gradient with invisible text.
                 fill.setShader(null);
@@ -4194,7 +4059,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         if (clockMode()) {
             titleRight = 0;
             drawClock(c);
-            if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+            if (playingTab != null) drawPlaying(c);
             return;
         }
         String hello = picksMode() ? Ui.tr("For You") : Ui.tr("Continue Watching");
@@ -4202,7 +4067,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         titleRight = MARGIN * k + lTitle.measureText(hello);
         if (!picksMode()) {
             if (continueMode()) drawWatchRow(c);
-            if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+            if (playingTab != null) drawPlaying(c);
             return;
         }
         // Text tabs (the selected one in bold, in the main text color); with focus on the tabs, the selected one gets
@@ -4235,7 +4100,7 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         for (int i = 0; i < slots; i++) if (cardFocus[i].value > 0.02f && (top < 0 || cardFocus[i].value > cardFocus[top].value)) top = i;
         for (int i = 0; i < slots; i++) if (i != top) drawLightCard(c, i);
         if (top >= 0) drawLightCard(c, top);
-        if (HomeData.coinCount() > 0 || playingTab != null) drawQuotes(c);
+        if (playingTab != null) drawPlaying(c);
     }
 
     private boolean picksOn() {
@@ -4246,12 +4111,10 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         float x = MARGIN * k;
         float dateBase = (Config.CUSTOM_SKIN ? 198 : L_DATE_BASE) * k;
         float clockBase = (Config.CUSTOM_SKIN ? 132 : L_CLOCK_BASE) * k;
-        float clockLeft = x - Ui.leftBearing(lClock, clockText);
-        c.drawText(dateText, x - Ui.leftBearing(lDate, dateText), dateBase, lDate);
-        c.drawText(clockText, clockLeft, clockBase, lClock);
         HomeData.Weather wx = data.weather;
-        if (!Prefs.weather() || Double.isNaN(wx.temp)) return;
-        if (data.weatherAt != weatherLineAt || Prefs.version != weatherLinePrefs || !Ui.language.equals(weatherLineLanguage)) {
+        boolean showWeather = Prefs.weather() && !Double.isNaN(wx.temp);
+        if (showWeather && (data.weatherAt != weatherLineAt || Prefs.version != weatherLinePrefs
+                || !Ui.language.equals(weatherLineLanguage))) {
             weatherLineAt = data.weatherAt;
             weatherLinePrefs = Prefs.version;
             weatherLineLanguage = Ui.language;
@@ -4260,10 +4123,28 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         float size = (Config.CUSTOM_SKIN ? 30 : 40) * k;
         float base = (Config.CUSTOM_SKIN ? 244 : L_WEATHER_BASE) * k;
-        String symbol = Symbols.weather(wx.code, wx.isDay);
-        float sw = Symbols.width(getContext(), symbol, size);
+        String symbol = showWeather ? Symbols.weather(wx.code, wx.isDay) : "";
+        float sw = showWeather ? Symbols.width(getContext(), symbol, size) : 0;
+        if (appearance.lightSurface()) {
+            float width = Math.max(lDate.measureText(dateText), lClock.measureText(clockText));
+            if (showWeather) width = Math.max(width, sw + 16 * k + lWeather.measureText(weatherLine));
+            float top = Math.min(dateBase - Ui.cap(lDate), clockBase - Ui.cap(lClock));
+            float bottom = showWeather ? base : Math.max(dateBase, clockBase);
+            drawWhiteLabelPanel(c, x, top, x + width, bottom);
+        }
+        c.drawText(dateText, x - Ui.leftBearing(lDate, dateText), dateBase, lDate);
+        c.drawText(clockText, x - Ui.leftBearing(lClock, clockText), clockBase, lClock);
+        if (!showWeather) return;
         Symbols.draw(getContext(), c, symbol, x + sw / 2, base - Ui.halfCap(lWeather), size, lWeather.getColor());
         c.drawText(weatherLine, x + sw + 16 * k, base, lWeather);
+    }
+
+    private void drawWhiteLabelPanel(Canvas c, float left, float top, float right, float bottom) {
+        if (!appearance.lightSurface()) return;
+        fill.setShader(null);
+        fill.setColor(0xEBFFFFFF);
+        c.drawRoundRect(left - 20 * k, top - 14 * k, Math.min(w - 20 * k, right + 20 * k),
+                bottom + 16 * k, 22 * k, 22 * k, fill);
     }
 
     /**
@@ -4363,16 +4244,23 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
                 shadow.setColor(Ui.alpha(0xFF000000, tone(0.1f, 0.3f) + tone(0.14f, 0.2f) * f));
                 shadows.draw(c, tmp, rad, SHADOW_BLUR * k, shadow);
             }
-            scene.liquid(c, cell, rad, Config.CUSTOM_SKIN ? 0x66304466 : tone(glassLight(), SMOKE), tone(0.55f, 0.5f), tone(0.02f, 0.01f), 12 * k, 8 * k,
+            scene.liquid(c, cell, rad, Config.CUSTOM_SKIN ? appearance.tint(0x66304466, appearance.glass)
+                    : tone(glassLight(), glassDark()), tone(0.55f, 0.5f), tone(0.02f, 0.01f), 12 * k, 8 * k,
                     tone(0.6f, 0.45f), 1 - f);
+            if (appearance.lightSurface()) {
+                fill.setShader(null);
+                fill.setColor(0xDDE8EDF4);
+                c.drawCircle(cell.centerX(), cell.centerY(), rad, fill);
+            }
             if (f > 0.01f) {
                 fill.setShader(null);
-                fill.setColor(Ui.alpha(0xFFFFFFFF, f));
+                fill.setColor(Ui.alpha(appearance.controlFill(0xFFFFFFFF), f));
                 c.drawCircle(cell.centerX(), cell.centerY(), rad, fill);
             }
             if (wifi) drawWifi(c, cell.centerX(), cell.centerY(), 40 * k * s, it.connected);
             else Symbols.draw(getContext(), c, it.symbol, cell.centerX(), cell.centerY(), 27 * k * s,
-                    Config.CUSTOM_SKIN ? blend(0xFFFFFFFF, L_INK, f) : blend(tone(L_INK, 0xEBFFFFFF), L_INK, f));
+                    Config.CUSTOM_SKIN ? blend(appearance.foreground(0xFFFFFFFF), L_INK, f)
+                            : blend(tone(L_INK, 0xEBFFFFFF), L_INK, f));
             if (f > 0.01f) {
                 String label = it.label;
                 float half = lTip.measureText(label) / 2;
@@ -4384,15 +4272,17 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         }
         if (sleepText.isEmpty()) return;
         float right = (lightButtons.isEmpty() ? CONTENT_R * k : topRects[3].left) - 28 * k, cy = L_BUTTON_CY * k;
-        float tw = lQuote.measureText(sleepText), size = lQuote.getTextSize();
-        c.drawText(sleepText, right - tw, cy + Ui.halfCap(lQuote), lQuote);
-        Symbols.draw(getContext(), c, "bedtime", right - tw - size * 0.9f, cy, size, lQuote.getColor());
+        float tw = lStatus.measureText(sleepText), size = lStatus.getTextSize();
+        drawWhiteLabelPanel(c, right - tw - size * 1.5f, cy - size / 2, right, cy + size / 2);
+        c.drawText(sleepText, right - tw, cy + Ui.halfCap(lStatus), lStatus);
+        Symbols.draw(getContext(), c, "bedtime", right - tw - size * 0.9f, cy, size, lStatus.getColor());
     }
 
     /** Sample only nine software-bitmap pixels per label; no new image or full-screen pass. */
     private void homeLabelInk(Paint paint, float x, float y) {
         if (!Config.CUSTOM_SKIN) return;
         int bg = 0xFF000000;
+        if (appearance.lightSurface() && !Prefs.fastMode() && bgTo == null) bg = appearance.surface;
         if (!Prefs.fastMode() && bgTo != null && bgTo.lightImage != null) {
             Bitmap dayImage = bgTo.lightImage, nightImage = bgTo.nightImage;
             int red = 0, green = 0, blue = 0;
@@ -4413,35 +4303,36 @@ final class HomeView extends ViewGroup implements Choreographer.FrameCallback, H
         paint.setShadowLayer(8 * k, 0, 1 * k, ink == 0xFFFFFFFF ? 0xFF000000 : 0xEEFFFFFF);
     }
 
+    /** Centerlines traced from the Wi-Fi reference. Keep all three strokes at the same weight. */
+    private static Path makeWifiWaves() {
+        Path waves = new Path();
+        waves.moveTo(-162, -62);
+        waves.quadTo(0, -182, 162, -62);
+        waves.moveTo(-115, 6);
+        waves.quadTo(0, -90, 115, 6);
+        waves.moveTo(-58, 64);
+        waves.quadTo(0, 12, 58, 64);
+        return waves;
+    }
+
     private void drawWifi(Canvas c, float cx, float cy, float size, boolean connected) {
+        int saved = c.save();
+        c.translate(cx, cy);
+        c.scale(size / 366, size / 366);
         if (!connected) {
             wifiPaint.setStyle(Paint.Style.FILL);
-            wifiPaint.setColor(0xFFEF4444);
-            c.drawCircle(cx, cy, size * 0.64f, wifiPaint);
+            wifiPaint.setColor(0xFFCB292F);
+            c.drawCircle(0, 0, 220, wifiPaint);
         }
-        int color = 0xFFFFFFFF;
+        int color = connected ? 0xFF278DAA : 0xFFFFFFFF;
         wifiPaint.setStrokeCap(Paint.Cap.ROUND);
-        wifiPaint.setStrokeJoin(Paint.Join.ROUND);
         wifiPaint.setStyle(Paint.Style.STROKE);
-        float[] rx = {0.47f, 0.32f, 0.17f};
-        float[] ry = {0.38f, 0.265f, 0.145f};
-        for (int i = 0; i < rx.length; i++) {
-            float halfW = size * rx[i], halfH = size * ry[i];
-            RectF arc = new RectF(cx - halfW, cy - halfH, cx + halfW, cy + halfH);
-            // The dark keyline keeps the white waves crisp on any wallpaper and inside the red offline badge.
-            wifiPaint.setColor(0x99000000);
-            wifiPaint.setStrokeWidth(Math.max(4f * k, size * 0.15f));
-            c.drawArc(arc, 210, 120, false, wifiPaint);
-            wifiPaint.setColor(color);
-            wifiPaint.setStrokeWidth(Math.max(3f * k, size * 0.105f));
-            c.drawArc(arc, 210, 120, false, wifiPaint);
-        }
-        float dot = size * 0.075f;
-        wifiPaint.setStyle(Paint.Style.FILL);
-        wifiPaint.setColor(0x99000000);
-        c.drawCircle(cx, cy + size * 0.34f, dot + Math.max(2.5f * k, size * 0.05f), wifiPaint);
         wifiPaint.setColor(color);
-        c.drawCircle(cx, cy + size * 0.34f, dot, wifiPaint);
+        wifiPaint.setStrokeWidth(42);
+        c.drawPath(wifiWaves, wifiPaint);
+        wifiPaint.setStyle(Paint.Style.FILL);
+        c.drawCircle(0, 120, 23, wifiPaint);
+        c.restoreToCount(saved);
     }
 
     private boolean moveLight(int dx, int dy) {

@@ -112,6 +112,7 @@ final class CompanionApps {
             String tag=manifest.optString("tag"), assetName=manifest.optString("apk");
             String digest=manifest.optString("sha256").toLowerCase(java.util.Locale.ROOT);
             long size=manifest.optLong("size");
+            long advertisedCode = manifest.optLong("versionCode", 0);
             if(app.version.isEmpty() || !tag.matches("v?[0-9]+(?:\\.[0-9]+){1,3}")
                     || !tag.replaceFirst("^[vV]", "").equals(app.version)
                     || !app.pkg.equals(manifest.optString("package"))
@@ -120,10 +121,10 @@ final class CompanionApps {
                     || !digest.matches("[0-9a-f]{64}") || size<=0 || size>MAX_APK)
                 throw new IOException("Invalid update manifest for "+app.name);
             String url="https://github.com/ludezam/"+app.repo+"/releases/download/"+tag+"/"+assetName;
-            try {
-                PackageInfo installed=c.getPackageManager().getPackageInfo(app.pkg,0);
-                if(app.version.equals(installed.versionName)) { app.state="current"; return; }
-            } catch(PackageManager.NameNotFoundException ignored) {}
+            if (advertisedCode > 0 && advertisedCode <= installedCode(c, app.pkg)) {
+                app.state = "current";
+                return;
+            }
             part.getParentFile().mkdirs();
             app.state="downloading"; app.progress=0;
             HttpURLConnection connection=open(url);
@@ -139,7 +140,12 @@ final class CompanionApps {
                 }
                 if(total!=size || !hex(sha.digest()).equalsIgnoreCase(digest)) throw new IOException("APK digest mismatch");
             } finally { connection.disconnect(); }
-            validate(c,app,part);
+            long actualCode = validate(c, app, part);
+            if (advertisedCode > 0 && advertisedCode != actualCode) throw new IOException("APK version differs from manifest");
+            if (actualCode <= installedCode(c, app.pkg)) {
+                app.state = "current";
+                return;
+            }
             File apk=file(c,index); if(apk.exists() && !apk.delete()) throw new IOException("Cannot replace cached APK");
             if(!part.renameTo(apk)) throw new IOException("Cannot save APK");
             app.state="ready";
@@ -149,19 +155,37 @@ final class CompanionApps {
     }
 
     @SuppressWarnings("deprecation")
-    private static void validate(Context c,App app,File file) throws Exception {
+    private static long versionCode(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= 28 ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    private static long installedCode(Context c, String pkg) {
+        try {
+            return versionCode(c.getPackageManager().getPackageInfo(pkg, 0));
+        } catch (PackageManager.NameNotFoundException ignored) {
+            return -1;
+        }
+    }
+
+    @SuppressWarnings("deprecation")
+    private static long validate(Context c,App app,File file) throws Exception {
         PackageInfo apk=c.getPackageManager().getPackageArchiveInfo(file.getPath(),PackageManager.GET_SIGNATURES);
         if(apk==null || !app.pkg.equals(apk.packageName) || apk.signatures==null || apk.signatures.length!=1
                 || !app.certificate.equals(hex(MessageDigest.getInstance("SHA-256").digest(apk.signatures[0].toByteArray()))))
             throw new IOException("APK package or signing key mismatch");
         if(apk.applicationInfo==null || apk.applicationInfo.minSdkVersion>Build.VERSION.SDK_INT) throw new IOException("Android version unsupported");
+        return versionCode(apk);
     }
 
     private static void install(Context c,int index) {
         App app=APPS[index]; int sessionId=-1;
         PackageInstaller installer=c.getPackageManager().getPackageInstaller();
         try {
-            File apk=file(c,index); validate(c,app,apk);
+            File apk=file(c,index);
+            if (validate(c, app, apk) <= installedCode(c, app.pkg)) {
+                app.state = "current";
+                return;
+            }
             PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(app.pkg); params.setSize(apk.length());
             if(Build.VERSION.SDK_INT>=31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_REQUIRED);

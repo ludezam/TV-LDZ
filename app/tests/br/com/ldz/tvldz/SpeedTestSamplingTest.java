@@ -40,6 +40,14 @@ public final class SpeedTestSamplingTest {
         SpeedTestSampling.measure(size -> { attempts[0]++; return 3_000_000_000L; },
                 (value, count) -> {}, MIB, 12, 2_500_000_000L);
         check(attempts[0] == 1);
+
+        // A second direction begins with its own byte count and clock.
+        int bytes = 1_000_000;
+        double download = SpeedTestSampling.measure(size -> 400_000_000L,
+                (value, count) -> check(Math.abs(value - 20) < 0.01), bytes, 4, Long.MAX_VALUE);
+        double upload = SpeedTestSampling.measure(size -> 160_000_000L,
+                (value, count) -> check(Math.abs(value - 50) < 0.01), bytes, 4, Long.MAX_VALUE);
+        check(Math.abs(download - 20) < 0.01 && Math.abs(upload - 50) < 0.01);
         System.out.println("SpeedTestSamplingTest passed");
     }
 }

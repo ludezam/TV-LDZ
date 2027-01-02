@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory;
 import android.graphics.BlurMaskFilter;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Bundle;
@@ -36,6 +37,7 @@ import android.widget.Toast;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.io.File;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.util.ArrayList;
@@ -166,6 +168,10 @@ public class SettingsActivity extends Activity {
                 PHOTO_PICKER = 13, SPEED_TEST = 14;
         private static final float LIST_ROW_H = 68, LIST_ROW_GAP = 6;
         private static final int PICK_VISIBLE = 9;
+        private static final int PHOTO_COLUMNS = 3, PHOTO_ROWS = 2;
+        private static final float PHOTO_CARD_X = 548, PHOTO_CARD_W = 405, PHOTO_GAP = 27, PHOTO_INSET = 4.5f;
+        private static final float PHOTO_IMAGE_H = (PHOTO_CARD_W - 2 * PHOTO_INSET) * 9 / 16,
+                PHOTO_CARD_H = PHOTO_INSET + PHOTO_IMAGE_H + 54;
         private static final float LIST_X = 1000, LIST_R = 1824, LIST_TOP = 186, ROW_GAP = 8, CHOICE_H = 104;
         private static final float SETTINGS_RAIL_X = 520, SETTINGS_RAIL_W = 370, SETTINGS_ROW_TOP = 220,
                 SETTINGS_ROW_PITCH = 108, SETTINGS_ROW_H = 92, SETTINGS_CATEGORY_TOP = 220, SETTINGS_CATEGORY_PITCH = 106;
@@ -193,7 +199,8 @@ public class SettingsActivity extends Activity {
         private final List<String> shelfOrder = new ArrayList<>();
         private boolean editingTop;
         private int pickFor, pickCurrent, pickScroll;   // pickFor: the remote button (index + 1)
-        private static final int PICK_CITY = 0, PICK_LANGUAGE = -1, PICK_SLEEP = -2, PICK_PLACE = -3;
+        private static final int PICK_CITY = 0, PICK_LANGUAGE = -1, PICK_SLEEP = -2, PICK_PLACE = -3, PICK_COLOR = -4;
+        private static final AppearanceColor[] APPEARANCE_COLORS = AppearanceColor.values();
         /** Sleep Timer's pickers (PICK_SLEEP and below): their choices as {value, name}, and the value now. */
         private final List<String[]> choices = new ArrayList<>();
         private String choiceNow = "";
@@ -226,10 +233,15 @@ public class SettingsActivity extends Activity {
         private int settingsCategory;
         private boolean settingsCategoriesFocused = true;
         private boolean thumbnailForSaver;
+        private int thumbnailScroll;
+        private Bitmap personalWallpaperThumb;
+        private AppearanceColor appearance = Prefs.appearanceColor();
         private Bitmap[] wallpaperThumbs;
-        private List<java.io.File> photoFiles = Collections.emptyList();
-        private final Bitmap[] photoThumbs = new Bitmap[9];
-        private int photoThumbStart = -1, photoScroll, photoReturnFocus;
+        private List<File> photoFiles = Collections.emptyList();
+        private final Bitmap[] photoThumbs = new Bitmap[PHOTO_COLUMNS * PHOTO_ROWS];
+        private final PhotoThumbnailLoader photoLoader = new PhotoThumbnailLoader();
+        private final Path photoClip = new Path();
+        private int photoScroll, photoReturnFocus;
         private boolean photoPickerForSaver;
         private Paint thumbPaint, thumbShade;
         private boolean running, okDown, backDown, wasBusy;
@@ -254,8 +266,7 @@ public class SettingsActivity extends Activity {
         private long gaugeAt, gaugeWall = -1, gaugeCpu = -1;
         private long ramTotal, ramUsed, diskTotal, diskUsed;
         private int cpuPercent = -1;
-        private InternetSpeedTest speedTest;
-        private InternetSpeedTest.Result speedResult;
+        private final SpeedTestSession speed = new SpeedTestSession();
         private TextPaint notice, rowValueFit, settingLabelFit, guideTextFit;
         private String clockText = "";
         private String versionLine = "";
@@ -313,7 +324,12 @@ public class SettingsActivity extends Activity {
             setFocusable(true);
             setContentDescription("TV LDZ");
             installed = Updates.installedVersion(a);
-            versionLine = (installed.isEmpty() ? "" : installed + " · ") + "TCL Android TV";
+            String manufacturer = android.os.Build.MANUFACTURER.trim();
+            String model = android.os.Build.MODEL.trim();
+            String device = model.toLowerCase(Locale.ROOT).startsWith(manufacturer.toLowerCase(Locale.ROOT))
+                    ? model : (manufacturer + " " + model).trim();
+            versionLine = (installed.isEmpty() ? "" : installed + " · ")
+                    + (device.isEmpty() ? "Android TV" : device);
             scanWatchApps();
             // TalkBack: one item per row, id = row + 1.
             spoken = new Spoken(this, new Spoken.Source() {
@@ -360,7 +376,7 @@ public class SettingsActivity extends Activity {
                     return row - 1 < names.length ? names[row - 1] : "";
                 }
                 case MAIN_INFO: return row == 0 ? Ui.tr("Speed test") : Ui.tr("Back");
-                case SPEED_TEST: return speedButton() + ". " + speedSummary();
+                case SPEED_TEST: return row == 0 ? speedButton() + ". " + speedSummary() : Ui.tr("Back");
                 case HOME_CHOICE: {
                     String name = row == 0 ? "TV LDZ, " + Ui.tr("Full glass effects and animations")
                             : row == 1 ? "TV LDZ Fast, " + Ui.tr("Black background, flat glass and no animations")
@@ -392,10 +408,9 @@ public class SettingsActivity extends Activity {
                     return at >= labels.length ? "" : values[at].equals("›") ? labels[at] : labels[at] + ", " + values[at];   // "›" is only drawn
                 }
                 case THUMB_PICKER: {
-                    String[] choices = thumbnailLabels(thumbnailForSaver);
-                    String label = Ui.tr(choices[row]);
-                    if ("rotate".equals(thumbnailModes(thumbnailForSaver)[row])) label += " · " + rotationIntervalLabel(Prefs.wallpaperRotationMinutes());
-                    return label + (row == focus ? Ui.tr(", selected") : "");
+                    int at = thumbnailScroll + row;
+                    return thumbnailLabel(at) + (thumbnailCurrent().equals(thumbnailModes(thumbnailForSaver)[at])
+                            ? Ui.tr(", selected") : "");
                 }
                 case PHOTO_PICKER: {
                     int at = photoScroll + row;
@@ -445,18 +460,15 @@ public class SettingsActivity extends Activity {
                 top = MAIN_CARD_TOP + (row / 3) * (MAIN_CARD_H + MAIN_CARD_GAP_Y);
                 focusBox.set(x * k, top * k, (x + MAIN_CARD_W) * k, (top + MAIN_CARD_H) * k);
                 return focusBox;
-            } else if (screen == MAIN_INFO) {
+            } else if (screen == MAIN_INFO || screen == SPEED_TEST) {
                 if (row == 0) focusBox.set(556 * k, 860 * k, 916 * k, 940 * k);
                 else focusBox.set(1504 * k, 860 * k, 1824 * k, 940 * k);
                 return focusBox;
-            } else if (screen == SPEED_TEST) {
-                focusBox.set(1000 * k, 832 * k, 1824 * k, 924 * k);
-                return focusBox;
-            } else if (screen == THUMB_PICKER || screen == PHOTO_PICKER) {
-                float cardW = 258 * k, cardH = 180 * k, gapX = 22 * k, gapY = 26 * k;
-                float x = LIST_X * k + 20 * k + (row % 3) * (cardW + gapX);
-                float y = LIST_TOP * k + 8 * k + (row / 3) * (cardH + gapY);
-                focusBox.set(x, y, x + cardW, y + cardH);
+            } else if (screen == PHOTO_PICKER || screen == THUMB_PICKER) {
+                float gridHeight = PHOTO_ROWS * PHOTO_CARD_H + (PHOTO_ROWS - 1) * PHOTO_GAP;
+                float x = (PHOTO_CARD_X + row % PHOTO_COLUMNS * (PHOTO_CARD_W + PHOTO_GAP)) * k;
+                float y = h * 0.528f - gridHeight * k / 2 + row / PHOTO_COLUMNS * (PHOTO_CARD_H + PHOTO_GAP) * k;
+                focusBox.set(x, y, x + PHOTO_CARD_W * k, y + PHOTO_CARD_H * k);
                 return focusBox;
             } else if (screen == HOME_SETTINGS) {
                 if (settingsCategoriesFocused) {
@@ -501,7 +513,7 @@ public class SettingsActivity extends Activity {
 
         void showSettingsDashboard() {
             if (previewActive()) return;
-            cancelSpeedTest();
+            speed.cancel();
             screen = HOME_SETTINGS;
             settingsCategory = 0;
             settingsCategoriesFocused = true;
@@ -517,7 +529,7 @@ public class SettingsActivity extends Activity {
         }
 
         void pause() {
-            cancelSpeedTest();
+            speed.cancel();
             resetPerformance();
             commitWatch();
             running = false;
@@ -544,47 +556,48 @@ public class SettingsActivity extends Activity {
             Symbols.warm(getContext(), "sparkles", 150 * k);
             Symbols.warm(getContext(), "chevron_right", 22 * k);
             Symbols.warm(getContext(), "check", 26 * k);
-            title = Ui.text(Ui.displaySemibold, 50 * k, 0xFFFFFFFF);
+            title = Ui.text(Ui.displaySemibold, 50 * k, appearance.foreground(0xFFFFFFFF));
             title.setTextAlign(Paint.Align.CENTER);
-            subtitle = Ui.text(Ui.regular, 26 * k, 0x99FFFFFF);
+            subtitle = Ui.text(Ui.regular, 26 * k, appearance.foreground(0x99FFFFFF));
             subtitle.setTextAlign(Paint.Align.CENTER);
-            version = Ui.text(Ui.regular, 22 * k, 0x66FFFFFF);
+            version = Ui.text(Ui.regular, 22 * k, appearance.foreground(0x66FFFFFF));
             version.setTextAlign(Paint.Align.CENTER);
-            rowLabel = Ui.text(Ui.medium, 30 * k, 0xF2FFFFFF);
-            mainCardLabel = Ui.text(Ui.semibold, 24 * k, 0xF2FFFFFF);
+            rowLabel = Ui.text(Ui.medium, 30 * k, appearance.foreground(0xF2FFFFFF));
+            mainCardLabel = Ui.text(Ui.semibold, 24 * k, appearance.foreground(0xF2FFFFFF));
             mainCardLabel.setTextAlign(Paint.Align.CENTER);
-            mainCardValue = Ui.text(Ui.regular, 19 * k, 0xB3FFFFFF);
+            mainCardValue = Ui.text(Ui.regular, 19 * k, appearance.foreground(0xB3FFFFFF));
             mainCardValue.setTextAlign(Paint.Align.CENTER);
-            rowValue = Ui.text(Ui.regular, 28 * k, 0x8CFFFFFF);
+            rowValue = Ui.text(Ui.regular, 28 * k, appearance.foreground(0x8CFFFFFF));
             rowValue.setTextAlign(Paint.Align.RIGHT);
             rowValueFit = new TextPaint(rowValue);
             settingLabelFit = new TextPaint(rowLabel);
-            rowSub = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
-            header = Ui.text(Ui.semibold, 21 * k, 0x73FFFFFF);
+            rowSub = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
+            header = Ui.text(Ui.semibold, 21 * k, appearance.foreground(0x73FFFFFF));
             header.setLetterSpacing(0.06f);
-            settingsHint = Ui.text(Ui.regular, 22 * k, 0x99FFFFFF);
+            settingsHint = Ui.text(Ui.regular, 22 * k, appearance.foreground(0x99FFFFFF));
             guideTextFit = new TextPaint(settingsHint);
-            settingsFooter = Ui.text(Ui.regular, 20 * k, 0xFF98B6D4);
+            settingsFooter = Ui.text(Ui.regular, 20 * k, appearance.foreground(0xFF98B6D4));
             settingsFooter.setTextAlign(Paint.Align.RIGHT);
-            cellLabel = Ui.text(Ui.regular, 25 * k, 0xD9FFFFFF);
-            cellValue = Ui.numbers(Ui.regular, 25 * k, 0xD9FFFFFF);
+            cellLabel = Ui.text(Ui.regular, 25 * k, appearance.foreground(0xD9FFFFFF));
+            cellValue = Ui.numbers(Ui.regular, 25 * k, appearance.foreground(0xD9FFFFFF));
             cellValue.setTextAlign(Paint.Align.RIGHT);
-            infoDescription = Ui.text(Ui.regular, 20 * k, 0x99FFFFFF);
-            gaugeTitle = Ui.text(Ui.semibold, 32 * k, 0xFFEAF4FF);
-            gaugeDetail = Ui.text(Ui.regular, 24 * k, 0xFFAAC0D6);
-            gaugeValue = Ui.numbers(Ui.semibold, 55 * k, 0xFFF5FBFF);
-            gaugeCaption = Ui.text(Ui.medium, 26 * k, 0xFFEAF4FF);
+            infoDescription = Ui.text(Ui.regular, 20 * k, appearance.foreground(0x99FFFFFF));
+            gaugeTitle = Ui.text(Ui.semibold, 32 * k, appearance.foreground(0xFFEAF4FF));
+            gaugeDetail = Ui.text(Ui.regular, 24 * k, appearance.foreground(0xFFAAC0D6));
+            gaugeValue = Ui.numbers(Ui.semibold, 55 * k, appearance.foreground(0xFFF5FBFF));
+            gaugeCaption = Ui.text(Ui.medium, 26 * k, appearance.foreground(0xFFEAF4FF));
             gaugeValue.setTextAlign(Paint.Align.CENTER);
             gaugeCaption.setTextAlign(Paint.Align.CENTER);
             gaugeCardShader = new android.graphics.LinearGradient(0, 260 * k, 0, 782 * k,
-                    0xFF142C45, 0xFF0C1E31, android.graphics.Shader.TileMode.CLAMP);
+                    appearance.lightSurface() ? appearance.glass : 0xFF142C45,
+                    appearance.lightSurface() ? 0xFFF8FAFD : 0xFF0C1E31, android.graphics.Shader.TileMode.CLAMP);
             for (int i = 0; i < 3; i++) {
                 float cx = (758 + i * 426) * k;
                 gaugeArcShaders[i] = new android.graphics.LinearGradient(cx - 100 * k, 435 * k,
                         cx + 100 * k, 635 * k, 0xFF78F0E1, 0xFF38A9FF, android.graphics.Shader.TileMode.CLAMP);
             }
-            warn = Ui.text(Ui.regular, 23 * k, AMBER);
-            notice = new TextPaint(Ui.text(Ui.regular, 23 * k, 0xB3FFFFFF));
+            warn = Ui.text(Ui.regular, 23 * k, appearance.lightSurface() ? 0xFF704100 : AMBER);
+            notice = new TextPaint(Ui.text(Ui.regular, 23 * k, appearance.foreground(0xB3FFFFFF)));
             spinner = new Paint(Paint.ANTI_ALIAS_FLAG);
             spinner.setStyle(Paint.Style.STROKE);
             spinner.setStrokeCap(Paint.Cap.ROUND);
@@ -593,7 +606,7 @@ public class SettingsActivity extends Activity {
             white.setColor(0xFFF5F5F7);
             shadow = new Paint(Paint.ANTI_ALIAS_FLAG);
             shadow.setMaskFilter(new BlurMaskFilter(22 * k, BlurMaskFilter.Blur.NORMAL));
-            keyHeading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            keyHeading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             shellPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             brandBasePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
             brandGlowPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -616,11 +629,7 @@ public class SettingsActivity extends Activity {
             brandFootPaint.setStrokeCap(Paint.Cap.ROUND);
             brandFootPaint.setStrokeJoin(Paint.Join.ROUND);
             brandFootPaint.setStrokeWidth(7 * k);
-            brandBasePaint.setShader(new android.graphics.LinearGradient(0, 18 * k, 0, h - 18 * k,
-                    new int[]{0xFF082357, 0xFF0B3D91, 0xFF092C6D, 0xFF061B43}, null,
-                    android.graphics.Shader.TileMode.CLAMP));
-            brandGlowPaint.setShader(new android.graphics.RadialGradient(210 * k, 320 * k, 360 * k,
-                    new int[]{0x6631CFFF, 0x24158CFF, 0x00051A48}, null, android.graphics.Shader.TileMode.CLAMP));
+            updateAppearanceShaders();
             brandTvBodyPaint.setShader(new android.graphics.LinearGradient(130 * k, 250 * k, 390 * k, 390 * k,
                     new int[]{0xB33CBAFF, 0xCC0D4DAB, 0xCC092D75}, null,
                     android.graphics.Shader.TileMode.CLAMP));
@@ -646,6 +655,18 @@ public class SettingsActivity extends Activity {
             clockMinute = System.currentTimeMillis() / 60_000L;
         }
 
+        private void updateAppearanceShaders() {
+            brandBasePaint.setShader(new android.graphics.LinearGradient(0, 18 * k, 0, h - 18 * k,
+                    new int[]{appearance.tint(0xFF082357, blend(appearance.surface, appearance.glass, .65f)),
+                            appearance.tint(0xFF0B3D91, appearance.glass),
+                            appearance.tint(0xFF092C6D, blend(appearance.surface, appearance.glass, .72f)),
+                            appearance.tint(0xFF061B43, appearance.surface)}, null, android.graphics.Shader.TileMode.CLAMP));
+            brandGlowPaint.setShader(new android.graphics.RadialGradient(210 * k, 320 * k, 360 * k,
+                    new int[]{appearance.lightSurface() ? 0x204B7BC5 : appearance.tint(0x6631CFFF, appearance.detail),
+                            appearance.tint(0x24158CFF, appearance.glass), 0x00051A48},
+                    null, android.graphics.Shader.TileMode.CLAMP));
+        }
+
         private static void makeBrandStar(android.graphics.Path path, float r) {
             path.reset();
             path.moveTo(0, -r);
@@ -656,7 +677,7 @@ public class SettingsActivity extends Activity {
             path.close();
         }
 
-        /** Full-bleed blue glass surface, with low-contrast sweeps running from edge to edge. */
+        /** Full-bleed glass surface, with low-contrast sweeps running from edge to edge. */
         private void drawBrandSurface(Canvas c) {
             brandPanelRect.set(28 * k, 18 * k, 492 * k, h - 18 * k);
             brandPanelClip.reset();
@@ -672,9 +693,9 @@ public class SettingsActivity extends Activity {
             brandTopSweep.lineTo(492 * k, 238 * k);
             brandTopSweep.cubicTo(350 * k, 358 * k, 170 * k, 305 * k, 28 * k, 430 * k);
             brandTopSweep.close();
-            brandSweepPaint.setColor(0x1027C9FF);
+            brandSweepPaint.setColor(appearance.tint(0x1027C9FF, appearance.detail));
             c.drawPath(brandTopSweep, brandSweepPaint);
-            brandSweepEdgePaint.setColor(0x3D9AEFFF);
+            brandSweepEdgePaint.setColor(appearance.tint(0x3D9AEFFF, appearance.focus));
             brandTopSweep.reset();
             brandTopSweep.moveTo(28 * k, 430 * k);
             brandTopSweep.cubicTo(170 * k, 305 * k, 350 * k, 358 * k, 492 * k, 238 * k);
@@ -686,9 +707,9 @@ public class SettingsActivity extends Activity {
             brandLowerSweep.lineTo(492 * k, h - 18 * k);
             brandLowerSweep.lineTo(28 * k, h - 18 * k);
             brandLowerSweep.close();
-            brandSweepPaint.setColor(0x121FA5FF);
+            brandSweepPaint.setColor(appearance.tint(0x121FA5FF, appearance.detail));
             c.drawPath(brandLowerSweep, brandSweepPaint);
-            brandSweepEdgePaint.setColor(0x2679CFFF);
+            brandSweepEdgePaint.setColor(appearance.tint(0x2679CFFF, appearance.focus));
             brandLowerSweep.reset();
             brandLowerSweep.moveTo(28 * k, h - 225 * k);
             brandLowerSweep.cubicTo(155 * k, h - 170 * k, 310 * k, h - 95 * k, 492 * k, h - 205 * k);
@@ -696,12 +717,12 @@ public class SettingsActivity extends Activity {
 
             // Fine top and bottom reflections add depth without a continuously animated blur.
             brandSweepEdgePaint.setStrokeWidth(1 * k);
-            brandSweepEdgePaint.setColor(0x3574BFFF);
+            brandSweepEdgePaint.setColor(appearance.tint(0x3574BFFF, appearance.focus));
             c.drawLine(72 * k, 42 * k, 420 * k, 42 * k, brandSweepEdgePaint);
             c.drawLine(72 * k, h - 42 * k, 420 * k, h - 42 * k, brandSweepEdgePaint);
             c.restore();
             brandSweepEdgePaint.setStrokeWidth(1.4f * k);
-            brandSweepEdgePaint.setColor(0x667DD6FF);
+            brandSweepEdgePaint.setColor(appearance.tint(0x667DD6FF, appearance.focus));
             c.drawRoundRect(brandPanelRect, 38 * k, 38 * k, brandSweepEdgePaint);
         }
 
@@ -763,18 +784,18 @@ public class SettingsActivity extends Activity {
         /** Quiet, framed settings canvas shared by the dashboard and its inner pages. */
         private void drawSettingsShell(Canvas c) {
             shellPaint.setStyle(Paint.Style.FILL);
-            shellPaint.setColor(0xF00B1A2B);
+            shellPaint.setColor(appearance.tint(0xF00B1A2B, appearance.surface));
             c.drawRoundRect(28 * k, 18 * k, 1892 * k, h - 18 * k, 38 * k, 38 * k, shellPaint);
             shellPaint.setStyle(Paint.Style.STROKE);
             shellPaint.setStrokeWidth(1.5f * k);
-            shellPaint.setColor(0x663D5D7E);
+            shellPaint.setColor(appearance.tint(0x663D5D7E, appearance.glass));
             c.drawRoundRect(28 * k, 18 * k, 1892 * k, h - 18 * k, 38 * k, 38 * k, shellPaint);
             drawBrandSurface(c);
             c.drawLine(492 * k, 19 * k, 492 * k, h - 19 * k, dividerPaint);
             c.drawLine(520 * k, h - 75 * k, 1824 * k, h - 75 * k, dividerPaint);
 
             rowValue.setTextSize(22 * k);
-            rowValue.setColor(0xFFE5EEF9);
+            rowValue.setColor(appearance.foreground(0xFFE5EEF9));
             c.drawText(clockText, 1824 * k, 136 * k, rowValue);
             rowValue.setTextSize(28 * k);
         }
@@ -796,13 +817,13 @@ public class SettingsActivity extends Activity {
         private int rowCount() {
             switch (screen) {
                 case MAIN: return 9;
-                case MAIN_INFO: return 2;
-                case SPEED_TEST: return 1;
+                case MAIN_INFO:
+                case SPEED_TEST: return 2;
                 case HOME_CHOICE: return 3;
                 case HOME_SETTINGS: return settingsCategoriesFocused ? settingCategoryLabels().length : settingsCategory == OTHER_APPS ? 3
                         : Math.min(PICK_VISIBLE, Math.max(0, settingsRows(settingsCategory).length - pickScroll));
-                case THUMB_PICKER: return thumbnailModes(thumbnailForSaver).length;
-                case PHOTO_PICKER: return Math.min(9, Math.max(0, photoFiles.size() - photoScroll));
+                case THUMB_PICKER: return Math.min(photoThumbs.length, thumbnailModes(thumbnailForSaver).length - thumbnailScroll);
+                case PHOTO_PICKER: return Math.min(photoThumbs.length, Math.max(0, photoFiles.size() - photoScroll));
                 case PICKER: return Math.min(PICK_VISIBLE, pickLabels.size());
                 case SHELF_EDIT: return Math.min(PICK_VISIBLE, shelfRows.size());
                 case POWER: return powerRows().length;
@@ -828,8 +849,8 @@ public class SettingsActivity extends Activity {
             }
             long up = SystemClock.uptimeMillis();
             float seconds = (up - startedAt) / 1000f;
-            if (screen == HOME_SETTINGS || screen == SPEED_TEST) {
-                c.drawColor(0xFF081728);
+            if (appearance.lightSurface() || screen == HOME_SETTINGS || screen == SPEED_TEST) {
+                c.drawColor(appearance.lightSurface() ? appearance.surface : 0xFF081728);
                 drawSettingsShell(c);
             } else {
                 if (up - lastSky >= 100 && !Prefs.fastMode()) {
@@ -870,7 +891,7 @@ public class SettingsActivity extends Activity {
             for (int i = 0; i < labels.length; i++) {
                 rowRect.set(rowBox(i));
                 float f = Ui.clamp(pop[i].value), radius = 22 * k;
-                scene.liquid(c, rowRect, radius, Config.CUSTOM_SKIN ? 0x66304466 : 0x44304466,
+                scene.liquid(c, rowRect, radius, appearance.lightSurface() ? appearance.glass : Config.CUSTOM_SKIN ? 0x66304466 : 0x44304466,
                         0.5f, 0, 0, 12 * k, 0.55f, 1 - 0.3f * f);
                 if (f > 0.01f) {
                     tmp.set(rowRect); tmp.offset(0, 8 * k * f);
@@ -881,9 +902,9 @@ public class SettingsActivity extends Activity {
                     white.setAlpha(255);
                 }
                 Symbols.draw(getContext(), c, symbols[i], rowRect.centerX(), rowRect.top + 60 * k, 48 * k,
-                        blend(0xB3FFFFFF, INK, f));
-                mainCardLabel.setColor(f > 0.45f ? INK : 0xF2FFFFFF);
-                mainCardValue.setColor(f > 0.45f ? 0xFF555963 : 0xB3FFFFFF);
+                        blend(appearance.foreground(0xB3FFFFFF), INK, f));
+                mainCardLabel.setColor(f > 0.45f ? INK : appearance.foreground(0xF2FFFFFF));
+                mainCardValue.setColor(f > 0.45f ? 0xFF555963 : appearance.foreground(0xB3FFFFFF));
                 String label = TextUtils.ellipsize(labels[i], new TextPaint(mainCardLabel), rowRect.width() - 16 * k,
                         TextUtils.TruncateAt.END).toString();
                 c.drawText(label, rowRect.centerX(), rowRect.top + 118 * k, mainCardLabel);
@@ -893,7 +914,7 @@ public class SettingsActivity extends Activity {
                     c.drawText(value, rowRect.centerX(), rowRect.top + 143 * k, mainCardValue);
                 }
                 Symbols.draw(getContext(), c, "chevron_right", rowRect.right - 20 * k, rowRect.top + 20 * k, 17 * k,
-                        f > 0.45f ? 0xCC1C1C1E : 0x88FFFFFF);
+                        f > 0.45f ? 0xCC1C1C1E : appearance.foreground(0x88FFFFFF));
                 if (f > 0.45f) {
                     white.setStyle(Paint.Style.STROKE); white.setStrokeWidth(2 * k); white.setColor(0xAAB7D7FF);
                     c.drawRoundRect(rowRect, radius, radius, white);
@@ -904,33 +925,36 @@ public class SettingsActivity extends Activity {
 
         private void drawMainInfo(Canvas c) {
             float x = 556 * k;
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(Ui.tr("More information"), x, (LIST_TOP - 24) * k, heading);
             drawPerformance(c);
-            rowRect.set(rowBox(0));
-            drawRowBackground(c, 0);
-            rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[0].value)));
-            c.drawText(Ui.tr("Speed test"), rowRect.centerX() - rowLabel.measureText(Ui.tr("Speed test")) / 2,
-                    rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
-            rowRect.set(rowBox(1));
-            drawRowBackground(c, 1);
-            rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[1].value)));
-            c.drawText(Ui.tr("Back"), rowRect.centerX() - rowLabel.measureText(Ui.tr("Back")) / 2,
-                    rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+            drawInfoButton(c, 0, Ui.tr("Speed test"));
+            drawInfoButton(c, 1, Ui.tr("Back"));
         }
 
-        private void cancelSpeedTest() {
-            if (speedTest != null) speedTest.cancel();
-            speedTest = null;
-            speedResult = null;
+        private void drawInfoButton(Canvas c, int index, String title) {
+            rowRect.set(rowBox(index));
+            float focused = drawRowBackground(c, index);
+            rowLabel.setColor(blend(appearance.foreground(0xF2FFFFFF), INK, focused));
+            float x = rowRect.centerX() - rowLabel.measureText(title) / 2;
+            c.drawText(title, x, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+        }
+
+        private void leaveSpeedTest() {
+            speed.cancel();
+            screen = MAIN_INFO;
+            focus = 0;
+            invalidate();
+            spoken.focusMoved();
         }
 
         private String speedButton() {
-            if (speedTest != null) return Ui.tr("Cancel");
-            return speedResult == null ? Ui.tr("Start test") : Ui.tr("Test again");
+            if (speed.running()) return Ui.tr("Cancel");
+            return speed.result() == null ? Ui.tr("Start test") : Ui.tr("Test again");
         }
 
         private String speedSummary() {
+            InternetSpeedTest.Result speedResult = speed.result();
             if (speedResult == null) return Ui.tr("Uses Cloudflare and transfers data.");
             if ("failed".equals(speedResult.phase)) return Ui.tr("Test failed");
             return Ui.tr("Download") + " " + speedNumber(speedResult.download) + " Mbps, "
@@ -958,88 +982,64 @@ public class SettingsActivity extends Activity {
         }
 
         private void startSpeedTest() {
-            if (speedTest != null) {
-                cancelSpeedTest();
+            if (!speed.toggle(this::invalidate,
+                    () -> announceForAccessibility(speedSummary()))) {
+                Toast.makeText(getContext(), Ui.tr("Previous test is stopping. Try again in a moment."), Toast.LENGTH_SHORT).show();
                 invalidate();
-                spoken.focusMoved();
-                return;
             }
-            speedResult = new InternetSpeedTest.Result("latency", 0, 0, -1, 0);
-            speedTest = new InternetSpeedTest(result -> {
-                if (screen != SPEED_TEST || !running) return;
-                speedResult = result;
-                if ("done".equals(result.phase) || "partial".equals(result.phase) || "failed".equals(result.phase)) {
-                    speedTest = null;
-                    announceForAccessibility(speedSummary());
-                }
-                invalidate();
-            });
-            speedTest.start();
-            invalidate();
+            spoken.focusMoved();
         }
 
         private void drawSpeedTest(Canvas c) {
-            String[] categories = settingCategoryLabels();
-            Paint nav = Ui.text(Ui.medium, 24 * k, 0xFFD7E6F6);
-            for (int i = 0; i < categories.length; i++) {
-                float top = (220 + i * 100) * k;
-                if (i == 4) {
-                    gaugeShape.setStyle(Paint.Style.FILL);
-                    gaugeShape.setColor(0xFFE3E8EF);
-                    c.drawRoundRect(520 * k, top, 900 * k, top + 76 * k, 18 * k, 18 * k, gaugeShape);
-                    nav.setColor(INK);
-                } else nav.setColor(0xFFD7E6F6);
-                Symbols.draw(getContext(), c, categorySymbol(i), 554 * k, top + 38 * k, 25 * k,
-                        i == 4 ? INK : 0xFFAFC4DA);
-                c.drawText(categories[i], 585 * k, top + 47 * k, nav);
-            }
-            Paint eyebrow = Ui.text(Ui.semibold, 22 * k, 0xFF98B6D4);
-            c.drawText(Ui.tr("More information").toUpperCase(Ui.locale()), 1000 * k, 190 * k, eyebrow);
-            c.drawText(Ui.tr("Speed test"), 1000 * k, 242 * k, keyHeading);
-            float cx = 1412 * k, cy = 548 * k, r = 218 * k;
+            InternetSpeedTest.Result result = speed.result();
+            c.drawText(Ui.tr("Speed test"), 556 * k, (LIST_TOP - 24) * k, keyHeading);
+
+            boolean uploading = speed.running() && result != null && "upload".equals(result.phase);
+            double download = result == null ? 0 : result.download;
+            double upload = result == null ? 0 : result.upload;
+            double reading = uploading ? upload : download;
+            float cx = 1190 * k, cy = 417 * k, r = 180 * k;
             gaugeBounds.set(cx - r, cy - r, cx + r, cy + r);
             gaugeShape.setStyle(Paint.Style.STROKE);
             gaugeShape.setStrokeCap(Paint.Cap.ROUND);
-            gaugeShape.setStrokeWidth(18 * k);
-            gaugeShape.setColor(0xFF28465C);
+            gaugeShape.setStrokeWidth(16 * k);
+            gaugeShape.setColor(appearance.lightSurface() ? 0xFFD1DCEB : 0xFF28465C);
             c.drawArc(gaugeBounds, 180, 180, false, gaugeShape);
-            double value = speedResult == null ? 0 : speedResult.download;
-            float fraction = speedResult == null ? 0 : speedTest != null
-                    ? Math.max(0.04f, speedResult.progress / 100f)
-                    : (float) Math.min(1, Math.log1p(value) / Math.log1p(1000));
-            gaugeShape.setColor(0xFF48DDE9);
+            float fraction = (float) Math.min(1, Math.log1p(reading) / Math.log1p(1000));
+            gaugeShape.setColor(appearance.lightSurface() ? appearance.focus : 0xFF48DDE9);
             if (fraction > 0) c.drawArc(gaugeBounds, 180, 180 * fraction, false, gaugeShape);
-            double angle = Math.PI + Math.PI * fraction;
+            double angle = Math.PI * (1 + fraction);
             gaugeShape.setStrokeWidth(5 * k);
             c.drawLine(cx, cy, cx + (float) Math.cos(angle) * r * .72f,
                     cy + (float) Math.sin(angle) * r * .72f, gaugeShape);
             gaugeShape.setStyle(Paint.Style.FILL);
-            c.drawCircle(cx, cy, 10 * k, gaugeShape);
-            c.drawText(Ui.tr("Download"), cx, 592 * k, gaugeCaption);
-            Paint big = Ui.numbers(Ui.semibold, 64 * k, 0xFFF5FBFF);
-            big.setTextAlign(Paint.Align.CENTER);
-            c.drawText(speedNumber(value), cx, 662 * k, big);
-            c.drawText("Mbps", cx, 697 * k, gaugeCaption);
-            for (int i = 0; i < 2; i++) {
-                float left = (1000 + i * 424) * k;
-                gaugeShape.setColor(0xFF173047);
-                c.drawRoundRect(left, 718 * k, left + 400 * k, 810 * k, 18 * k, 18 * k, gaugeShape);
-                c.drawText(i == 0 ? Ui.tr("Upload") : Ui.tr("Latency"), left + 22 * k, 753 * k, gaugeTitle);
-                String number = i == 0 ? speedNumber(speedResult == null ? 0 : speedResult.upload) + " Mbps"
-                        : speedResult == null || speedResult.latency < 0 ? "—" : speedResult.latency + " ms";
-                c.drawText(number, left + 22 * k, 791 * k, gaugeDetail);
-            }
-            rowRect.set(rowBox(0));
-            drawRowBackground(c, 0);
-            rowLabel.setColor(blend(0xF2FFFFFF, INK, Ui.clamp(pop[0].value)));
-            c.drawText(speedButton(), rowRect.left + 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
-            String status = speedResult != null && "failed".equals(speedResult.phase) ? Ui.tr("Test failed")
-                    : speedResult != null && "partial".equals(speedResult.phase) ? Ui.tr("Upload") + " · " + Ui.tr("Unavailable")
-                    : speedTest != null ? (("download".equals(speedResult.phase) ? Ui.tr("Download")
-                    : "upload".equals(speedResult.phase) ? Ui.tr("Upload") : Ui.tr("Latency"))
-                    + " · " + speedResult.progress + "%") : connectionType();
-            c.drawText(status, 1000 * k, 964 * k, infoDescription);
-            if (speedResult == null) c.drawText(Ui.tr("Uses Cloudflare and transfers data."), 1000 * k, 994 * k, infoDescription);
+            c.drawCircle(cx, cy, 9 * k, gaugeShape);
+            c.drawText(uploading ? Ui.tr("Upload") : Ui.tr("Download"), cx, 462 * k, gaugeCaption);
+            c.drawText(speedNumber(reading), cx, 526 * k, gaugeValue);
+            c.drawText("Mbps", cx, 561 * k, gaugeCaption);
+
+            String latency = result == null || result.latency < 0 ? "—" : result.latency + " ms";
+            drawSpeedMetric(c, 556 * k, Ui.tr("Download"), speedNumber(download) + " Mbps");
+            drawSpeedMetric(c, 982 * k, Ui.tr("Upload"), speedNumber(upload) + " Mbps");
+            drawSpeedMetric(c, 1408 * k, Ui.tr("Latency"), latency);
+
+            String status = result == null ? Ui.tr("Uses Cloudflare and transfers data.")
+                    : "failed".equals(result.phase) ? Ui.tr("Test failed")
+                    : "partial".equals(result.phase) ? Ui.tr("Upload") + " · " + Ui.tr("Unavailable")
+                    : speed.running() ? (uploading ? Ui.tr("Upload") : "download".equals(result.phase)
+                    ? Ui.tr("Download") : Ui.tr("Latency")) + " · " + result.progress + "%"
+                    : connectionType();
+            c.drawText(status, 556 * k, 792 * k, infoDescription);
+            drawInfoButton(c, 0, speedButton());
+            drawInfoButton(c, 1, Ui.tr("Back"));
+        }
+
+        private void drawSpeedMetric(Canvas c, float x, String label, String value) {
+            gaugeShape.setShader(gaugeCardShader);
+            c.drawRoundRect(x, 610 * k, x + 416 * k, 740 * k, 18 * k, 18 * k, gaugeShape);
+            gaugeShape.setShader(null);
+            c.drawText(label, x + 26 * k, 661 * k, gaugeTitle);
+            c.drawText(value, x + 26 * k, 706 * k, gaugeDetail);
         }
 
         private String settingSymbol(int row) {
@@ -1057,6 +1057,7 @@ public class SettingsActivity extends Activity {
             if (row == 0) return "setting_language";
             if (row == 1) return "setting_temperature";
             if (row == 2) return "clear_night";
+            if (row == COLOR_ROW) return "sparkles";
             if (row == WALLPAPER_ROW) return "setting_image";
             if (row == WALLPAPER_BLUR_ROW) return "setting_sharpness";
             if (row == SAVER_BACKGROUND_ROW || row == SAVER_ROW) return "bedtime";
@@ -1097,13 +1098,13 @@ public class SettingsActivity extends Activity {
                 }
             }
             Paint artwork = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-            Paint name = Ui.text(Ui.semibold, 28 * k, 0xFFFFFFFF);
-            Paint detail = Ui.text(Ui.medium, 21 * k, 0xFFB3C6DD);
+            Paint name = Ui.text(Ui.semibold, 28 * k, appearance.foreground(0xFFFFFFFF));
+            Paint detail = Ui.text(Ui.medium, 21 * k, appearance.foreground(0xFFB3C6DD));
             for (int i = 0; i < CompanionApps.APPS.length; i++) {
                 float top = (SETTINGS_ROW_TOP + i * 184) * k;
                 rowRect.set(LIST_X * k, top, LIST_R * k, top + 164 * k);
                 boolean focused = !settingsCategoriesFocused && focus == i;
-                shellPaint.setColor(focused ? 0xFFE7F3FA : 0xB31B344F);
+                shellPaint.setColor(focused ? 0xFFE7F3FA : appearance.lightSurface() ? appearance.glass : 0xB31B344F);
                 c.drawRoundRect(rowRect, 20 * k, 20 * k, shellPaint);
                 tmp.set(rowRect.left + 16 * k, rowRect.top + 20 * k, rowRect.left + 236 * k, rowRect.bottom - 20 * k);
                 if (companionIcons[i] != null) {
@@ -1114,12 +1115,12 @@ public class SettingsActivity extends Activity {
                     c.drawBitmap(companionIcons[i], null, tmp, artwork);
                     c.restoreToCount(save);
                 } else Symbols.draw(getContext(), c, "apps", tmp.centerX(), tmp.centerY(), 56 * k, 0xFF79CFC9);
-                name.setColor(focused ? INK : 0xFFFFFFFF);
-                detail.setColor(focused ? 0xFF40566B : 0xFFB3C6DD);
+                name.setColor(focused ? INK : appearance.foreground(0xFFFFFFFF));
+                detail.setColor(focused ? 0xFF40566B : appearance.foreground(0xFFB3C6DD));
                 float x = rowRect.left + 260 * k;
                 c.drawText(CompanionApps.APPS[i].name, x, rowRect.top + 57 * k, name);
                 c.drawText("GitHub · ludezam/" + CompanionApps.APPS[i].repo, x, rowRect.top + 91 * k, detail);
-                detail.setColor(focused ? 0xFF12394D : 0xFF85DBD1);
+                detail.setColor(focused ? 0xFF12394D : appearance.lightSurface() ? appearance.detail : 0xFF85DBD1);
                 c.drawText(TextUtils.ellipsize(CompanionApps.label(i), new TextPaint(detail), 535 * k,
                         TextUtils.TruncateAt.END).toString(), x, rowRect.top + 130 * k, detail);
             }
@@ -1146,17 +1147,17 @@ public class SettingsActivity extends Activity {
                     c.drawRoundRect(rowRect, 17 * k, 17 * k, white);
                     white.setAlpha(255);
                 } else if (active) {
-                    shellPaint.setColor(0xCC183449);
+                    shellPaint.setColor(appearance.lightSurface() ? appearance.glass : 0xCC183449);
                     c.drawRoundRect(rowRect, 20 * k, 20 * k, shellPaint);
                     shellPaint.setStyle(Paint.Style.STROKE);
                     shellPaint.setStrokeWidth(1.5f * k);
-                    shellPaint.setColor(0xFF2E6C72);
+                    shellPaint.setColor(appearance.lightSurface() ? appearance.focus : 0xFF2E6C72);
                     c.drawRoundRect(rowRect, 20 * k, 20 * k, shellPaint);
                     shellPaint.setStyle(Paint.Style.FILL);
                 }
-                int ink = focused ? INK : active ? 0xFFFFFFFF : 0xD6FFFFFF;
+                int ink = focused ? INK : appearance.foreground(active ? 0xFFFFFFFF : 0xD6FFFFFF);
                 Symbols.draw(getContext(), c, categorySymbol(i), rowRect.left + 34 * k, rowRect.centerY(), 25 * k,
-                        focused ? INK : active ? 0xFF65D7CB : 0xFFAFC4DA);
+                        focused ? INK : appearance.lightSurface() ? appearance.detail : active ? 0xFF65D7CB : 0xFFAFC4DA);
                 rowLabel.setColor(ink);
                 rowLabel.setTextSize(22 * k);
                 c.drawText(categories[i], rowRect.left + 65 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
@@ -1189,11 +1190,11 @@ public class SettingsActivity extends Activity {
                 rowRect.set(settingsOptionBox(i));
                 float f = drawRowBackground(c, i);
                 boolean disabled = unavailable(i) != null || global == WATCH_ROW && watchLocked();
-                int ink = disabled ? blend(0x738B8F9B, 0x738B8F9B, f) : blend(0xF2FFFFFF, INK, f);
+                int ink = disabled ? blend(0x738B8F9B, 0x738B8F9B, f) : blend(appearance.foreground(0xF2FFFFFF), INK, f);
                 rowLabel.setColor(ink);
-                rowValue.setColor(disabled ? blend(0x668B8F9B, 0x668B8F9B, f) : blend(0xB3FFFFFF, 0xFF515663, f));
+                rowValue.setColor(disabled ? blend(0x668B8F9B, 0x668B8F9B, f) : blend(appearance.foreground(0xB3FFFFFF), 0xFF515663, f));
                 Symbols.draw(getContext(), c, settingSymbol(global), rowRect.left + 34 * k, rowRect.centerY(), 25 * k,
-                        f > 0.45f ? INK : disabled ? 0x668B8F9B : 0xFF79CFC9);
+                        f > 0.45f ? INK : disabled ? appearance.foreground(0x668B8F9B) : appearance.tint(0xFF79CFC9, appearance.detail));
                 float base = rowRect.centerY() + Ui.halfCap(rowLabel);
                 c.drawText(TextUtils.ellipsize(labels[global], settingLabelFit, 520 * k,
                         TextUtils.TruncateAt.END).toString(), rowRect.left + 68 * k, base, rowLabel);
@@ -1207,7 +1208,7 @@ public class SettingsActivity extends Activity {
                 }
                 if (values[global].equals("›")) {
                     Symbols.draw(getContext(), c, "chevron_right", right + 6 * k, rowRect.centerY(), 18 * k,
-                            f > 0.45f ? INK : 0xAFFFFFFF);
+                            f > 0.45f ? INK : appearance.foreground(0xAFFFFFFF));
                 }
                 float room = right - rowRect.left - 70 * k - rowLabel.measureText(labels[global]);
                 c.drawText(TextUtils.ellipsize(value, rowValueFit, Math.max(40 * k, room), TextUtils.TruncateAt.END).toString(),
@@ -1231,7 +1232,7 @@ public class SettingsActivity extends Activity {
         private void drawGuideOverview(Canvas c, float x) {
             String[] lines = TutorialDialog.overview();
             settingsHint.setTextSize(28 * k);
-            settingsHint.setColor(0xFFE2EDF9);
+            settingsHint.setColor(appearance.foreground(0xFFE2EDF9));
             guideTextFit.set(settingsHint);
             for (int i = 0; i < lines.length; i++) {
                 float y = (269 + i * 64) * k;
@@ -1240,7 +1241,7 @@ public class SettingsActivity extends Activity {
                         TextUtils.TruncateAt.END).toString(), x + 30 * k, y, settingsHint);
             }
             settingsHint.setTextSize(22 * k);
-            settingsHint.setColor(0x99FFFFFF);
+            settingsHint.setColor(appearance.foreground(0x99FFFFFF));
         }
 
         /** List row: no background; focused, white with a shadow (the Apple TV focus). Returns how focused it is. */
@@ -1255,8 +1256,10 @@ public class SettingsActivity extends Activity {
                 shadow.setColor(Ui.alpha(0xFF000000, 0.4f * f));
                 c.drawRoundRect(tmp, r, r, shadow);
                 tmp.offset(0, -10 * k * f);
-                white.setAlpha(Math.round(255 * f));
-                c.drawRoundRect(tmp, r, r, white);
+                int highlight = appearance.controlFill(0xFFF5F5F7);
+                shellPaint.setStyle(Paint.Style.FILL);
+                shellPaint.setColor(Ui.alpha(highlight, f));
+                c.drawRoundRect(tmp, r, r, shellPaint);
                 rowRect.set(tmp);
             }
             return f;
@@ -1351,7 +1354,7 @@ public class SettingsActivity extends Activity {
 
         /** Home screen choice: TV LDZ or the original, with a check on the one in use. */
         private void drawChoice(Canvas c) {
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(Ui.tr("Home Screen"), LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
             String[][] options = {{"TV LDZ", Ui.tr("Full glass effects and animations")},
                     {"TV LDZ Fast", Ui.tr("Black background, flat glass and no animations")},
@@ -1361,16 +1364,16 @@ public class SettingsActivity extends Activity {
                 float y = (LIST_TOP + 20 + i * (CHOICE_H + ROW_GAP)) * k;
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + CHOICE_H * k);
                 float f = drawRowBackground(c, i);
-                rowLabel.setColor(blend(0xF2FFFFFF, INK, f));
-                rowSub.setColor(blend(0x8CFFFFFF, 0x991C1C1E, f));
+                rowLabel.setColor(blend(appearance.foreground(0xF2FFFFFF), INK, f));
+                rowSub.setColor(blend(appearance.foreground(0x8CFFFFFF), 0x991C1C1E, f));
                 c.drawText(options[i][0], rowRect.left + 30 * k, rowRect.top + 44 * k, rowLabel);
                 c.drawText(options[i][1], rowRect.left + 30 * k, rowRect.top + 80 * k, rowSub);
                 if (i == current) {
                     float cw = Symbols.width(getContext(), "check", 26 * k);
-                    Symbols.draw(getContext(), c, "check", rowRect.right - 30 * k - cw / 2, rowRect.centerY(), 26 * k, blend(0xFFFFFFFF, INK, f));
+                    Symbols.draw(getContext(), c, "check", rowRect.right - 30 * k - cw / 2, rowRect.centerY(), 26 * k, blend(appearance.foreground(0xFFFFFFFF), INK, f));
                 }
             }
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             c.drawText(Ui.tr("Measurements update as each home profile is used."), LIST_X * k + 30 * k,
                     (LIST_TOP + 20 + 3 * (CHOICE_H + ROW_GAP) + 20) * k, hint);
         }
@@ -1419,7 +1422,7 @@ public class SettingsActivity extends Activity {
             c.drawLine(left, cy, left + (right - left) * fraction, cy, volumeFill);
             volumeFill.setStyle(Paint.Style.FILL);
             c.drawCircle(left + (right - left) * fraction, cy, 11 * k, volumeFill);
-            rowValue.setColor(focused > 0.45f ? INK : 0xD9FFFFFF);
+            rowValue.setColor(focused > 0.45f ? INK : appearance.foreground(0xD9FFFFFF));
             Paint.Align oldAlign = rowValue.getTextAlign();
             rowValue.setTextAlign(Paint.Align.RIGHT);
             c.drawText(volumeValue(), box.right - 22 * k, cy + Ui.halfCap(rowValue), rowValue);
@@ -1434,11 +1437,8 @@ public class SettingsActivity extends Activity {
                         focus = Math.max(0, focus - 1); settingsCategory = focus; pickScroll = 0; whyRows = null;
                     } else if (down && screen == HOME_SETTINGS && homeSettingRow() == TOP_ROW) commitWatch();
                     if (down && screen == MAIN) moveMainGrid(0, -1);
-                    else if (down && screen == PHOTO_PICKER) {
-                        if (focus >= 3) focus -= 3;
-                        else if (photoScroll >= 3) { photoScroll -= 3; loadPhotoThumbnails(); }
-                    }
-                    else if (down && screen == THUMB_PICKER) focus = Math.max(0, focus - 3);
+                    else if (down && screen == PHOTO_PICKER) movePhoto(0, -1);
+                    else if (down && screen == THUMB_PICKER) moveThumbnail(0, -1);
                     else if (down && screen == HOME_SETTINGS && settingsCategoriesFocused) { /* handled above */ }
                     else if (down && focus > 0) focus--;
                     else if (down && scrolling() && pickScroll > 0) pickScroll--;
@@ -1450,16 +1450,8 @@ public class SettingsActivity extends Activity {
                         focus = Math.min(rowCount() - 1, focus + 1); settingsCategory = focus; pickScroll = 0; whyRows = null;
                     } else if (down && screen == HOME_SETTINGS && homeSettingRow() == TOP_ROW) commitWatch();
                     if (down && screen == MAIN) moveMainGrid(0, 1);
-                    else if (down && screen == PHOTO_PICKER) {
-                        int count = rowCount();
-                        if (focus + 3 < count) focus += 3;
-                        else if (photoScroll + count < photoFiles.size()) {
-                            photoScroll += 3;
-                            loadPhotoThumbnails();
-                            focus = Math.min(focus, rowCount() - 1);
-                        }
-                    }
-                    else if (down && screen == THUMB_PICKER) focus = Math.min(rowCount() - 1, focus + 3);
+                    else if (down && screen == PHOTO_PICKER) movePhoto(0, 1);
+                    else if (down && screen == THUMB_PICKER) moveThumbnail(0, 1);
                     else if (down && screen == HOME_SETTINGS && settingsCategoriesFocused) { /* handled above */ }
                     else if (down && focus < rowCount() - 1) focus++;
                     else if (down && scrolling() && pickScroll + rowCount() < listSize()) pickScroll++;
@@ -1484,12 +1476,12 @@ public class SettingsActivity extends Activity {
                             if (homeSettingRow() == TOP_ROW) commitWatch();
                             settingsCategoriesFocused = true; focus = settingsCategory; pickScroll = 0; whyRows = null;
                         } else if (!settingsCategoriesFocused) adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
-                    } else if (down && screen == MAIN_INFO) {
+                    } else if (down && (screen == MAIN_INFO || screen == SPEED_TEST)) {
                         focus = e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : 0;
                         spoken.focusMoved();
                     } else if (down && screen == PHOTO_PICKER) {
-                        if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_LEFT && focus % 3 > 0) focus--;
-                        else if (e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT && focus % 3 < 2 && focus + 1 < rowCount()) focus++;
+                        movePhoto(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1, 0);
+                        spoken.focusMoved();
                     } else if (down && (screen == REMOTE_KEYS || screen == POWER || screen == PICKS || screen == PICK_FROM || screen == THUMB_PICKER)) {
                         adjust(e.getKeyCode() == KeyEvent.KEYCODE_DPAD_RIGHT ? 1 : -1);
                     }
@@ -1520,11 +1512,13 @@ public class SettingsActivity extends Activity {
                                 focus = photoReturnFocus;
                                 photoFiles = Collections.emptyList();
                                 clearPhotoThumbnails();
+                                if (personalWallpaperThumb == null) loadPersonalWallpaperThumb();
                                 backDown = false;
                                 invalidate();
                                 spoken.focusMoved();
                                 return true;
                             } else if (screen == THUMB_PICKER) {
+                                clearPersonalWallpaperThumb();
                                 screen = HOME_SETTINGS;
                                 focusSettingRow(thumbnailForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
                                 backDown = false;
@@ -1532,12 +1526,8 @@ public class SettingsActivity extends Activity {
                                 spoken.focusMoved();
                                 return true;
                             } else if (screen == SPEED_TEST) {
-                                cancelSpeedTest();
-                                screen = MAIN_INFO;
-                                focus = 0;
+                                leaveSpeedTest();
                                 backDown = false;
-                                invalidate();
-                                spoken.focusMoved();
                                 return true;
                             } else if (screen == MAIN_INFO) {
                                 screen = HOME_SETTINGS;
@@ -1558,7 +1548,10 @@ public class SettingsActivity extends Activity {
                                 spoken.focusMoved();
                                 return true;
                             }
-                            if (screen == PICKER && pickFor <= PICK_SLEEP) {
+                            if (screen == PICKER && pickFor == PICK_COLOR) {
+                                screen = HOME_SETTINGS;
+                                focusSettingRow(COLOR_ROW);
+                            } else if (screen == PICKER && pickFor <= PICK_SLEEP) {
                                 focus = powerFocus(pickFor == PICK_SLEEP ? P_SLEEP : P_WHERE);
                                 pickScroll = 0;   // the picker's scroll isn't this short list's
                                 screen = POWER;
@@ -1610,7 +1603,8 @@ public class SettingsActivity extends Activity {
                 TOP_ROW = 5 + CUSTOM_ROW_SHIFT, PICKS_ROW = 6 + CUSTOM_ROW_SHIFT, WATCH_ROW = 7 + CUSTOM_ROW_SHIFT,
                 SAVER_ROW = 8 + CUSTOM_ROW_SHIFT, WEATHER_ROW = 9 + CUSTOM_ROW_SHIFT, CITY_ROW = 10 + CUSTOM_ROW_SHIFT,
                 FORECAST_ROW = 11 + CUSTOM_ROW_SHIFT, PLAYING_ROW = 12 + CUSTOM_ROW_SHIFT,
-                ROTATION_INTERVAL_ROW = Config.CUSTOM_SKIN ? 13 + CUSTOM_ROW_SHIFT : -1;
+                ROTATION_INTERVAL_ROW = Config.CUSTOM_SKIN ? 13 + CUSTOM_ROW_SHIFT : -1,
+                COLOR_ROW = 13 + CUSTOM_ROW_SHIFT + (Config.CUSTOM_SKIN ? 1 : 0);
         private static final int[] ROTATION_INTERVALS = {5, 30, 60, 240};
         private String[] settingLabels() {
             if (settingLabelCache != null) return settingLabelCache;
@@ -1632,6 +1626,7 @@ public class SettingsActivity extends Activity {
             l.add(Ui.tr("Forecast"));
             l.add(Ui.tr("Now Playing widget"));
             if (Config.CUSTOM_SKIN) l.add(Ui.tr("Rotate landscapes"));
+            l.add(Ui.tr("Accent color"));
             l.add(Ui.tr("GitHub updates"));
             settingLabelCache = l.toArray(new String[0]);
             return settingLabelCache;
@@ -1690,7 +1685,7 @@ public class SettingsActivity extends Activity {
             if (row >= actionHomeRow() && row <= actionRemoteRow()) return 0;
             if (row == SOUNDS_ROW || row == actionVolumeRow() || row == actionSoundSettingsRow()) return 2;
             if (row == 0) return 4; // Language follows Updates in System.
-            if (row == 2 || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW
+            if (row == 2 || row == COLOR_ROW || Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == WALLPAPER_BLUR_ROW
                     || row == SAVER_BACKGROUND_ROW || row == ROTATION_INTERVAL_ROW)) return 1;
             if (row == 1 || row == WEATHER_ROW || row == CITY_ROW || row == FORECAST_ROW || row == PLAYING_ROW) return 3;
             return 4;
@@ -1717,7 +1712,7 @@ public class SettingsActivity extends Activity {
                         for (int row : order) if (row >= 0 && row < menuSettingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 1) {
                         grouped.clear();
-                        int[] order = {WALLPAPER_ROW, ROTATION_INTERVAL_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 2};
+                        int[] order = {WALLPAPER_ROW, ROTATION_INTERVAL_ROW, WALLPAPER_BLUR_ROW, SAVER_BACKGROUND_ROW, 2, COLOR_ROW};
                         for (int row : order) if (row >= 0 && row < settingLabels().length && settingRowVisible(row)) grouped.add(row);
                     } else if (group == 2) {
                         grouped.clear();
@@ -1784,6 +1779,7 @@ public class SettingsActivity extends Activity {
             v[1] = unit.equals("C") ? "°C" : unit.equals("F") ? "°F" : Ui.tr("unit|Automatic");
             String theme = Prefs.theme();
             v[2] = theme.equals("light") ? Ui.tr("Light") : theme.equals("dark") ? Ui.tr("Dark") : Ui.tr("Automatic");
+            v[COLOR_ROW] = appearance.label();
             if (Config.CUSTOM_SKIN) {
                 String mode = Prefs.wallpaperMode();
                 v[WALLPAPER_ROW] = Prefs.fastMode() ? Ui.tr("Black (Fast mode)") : Ui.tr("forest".equals(mode) ? "Green forest mountains"
@@ -2097,7 +2093,8 @@ public class SettingsActivity extends Activity {
                 }
                 return;
             }
-            if (screen == THUMB_PICKER) { moveThumbnail(dir); return; }
+            if (screen == THUMB_PICKER) { moveThumbnail(dir, 0); spoken.focusMoved(); return; }
+            if (screen == HOME_SETTINGS && row == COLOR_ROW) { openPicker(PICK_COLOR); spoken.focusMoved(); return; }
             if (screen == HOME_SETTINGS && Config.CUSTOM_SKIN && (row == WALLPAPER_ROW || row == SAVER_BACKGROUND_ROW)) {
                 openThumbnailPicker(row == SAVER_BACKGROUND_ROW);
                 return;
@@ -2374,10 +2371,10 @@ public class SettingsActivity extends Activity {
         }
 
         private void drawWatchApps(Canvas c) {
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(Ui.tr("Continue Watching apps"),
                     LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             if (watchApps == null || watchApps.isEmpty() && watchHiddenCount == 0) {
                 c.drawText(watchApps == null ? Ui.tr("Looking for the apps…")
                         : Ui.tr("No app on this TV shares what you watch."), LIST_X * k + 30 * k, (LIST_TOP + 56) * k, hint);
@@ -2392,8 +2389,8 @@ public class SettingsActivity extends Activity {
                 float y = (LIST_TOP + 20 + i * (LIST_ROW_H + LIST_ROW_GAP)) * k;
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + LIST_ROW_H * k);
                 float f = drawRowBackground(c, i);
-                rowLabel.setColor(blend(on ? 0xF2FFFFFF : 0x80FFFFFF, on ? INK : 0x801C1C1E, f));
-                rowValue.setColor(blend(0xB3FFFFFF, 0xB31C1C1E, f));
+                rowLabel.setColor(blend(appearance.foreground(on ? 0xF2FFFFFF : 0x80FFFFFF), on ? INK : 0x801C1C1E, f));
+                rowValue.setColor(blend(appearance.foreground(0xB3FFFFFF), 0xB31C1C1E, f));
                 float base = rowRect.centerY() + Ui.halfCap(rowLabel);
                 String label = hiddenRow ? hiddenLabel() : watchApps.get(at)[1];
                 c.drawText(TextUtils.ellipsize(label, new TextPaint(rowLabel), 560 * k, TextUtils.TruncateAt.END).toString(), rowRect.left + 30 * k, base, rowLabel);
@@ -2467,7 +2464,7 @@ public class SettingsActivity extends Activity {
         }
 
         private void drawShelfEditor(Canvas c) {
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(editingTop ? Ui.tr("Top Buttons") : Ui.tr("Shelf"), LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
             int rows = rowCount();
             for (int i = 0; i < rows; i++) {
@@ -2477,21 +2474,22 @@ public class SettingsActivity extends Activity {
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + LIST_ROW_H * k);
                 float f = drawRowBackground(c, i);
                 boolean off = unavailable(i) != null;
-                rowLabel.setColor(off ? blend(0x73FFFFFF, 0x731C1C1E, f)
-                        : blend(place >= 0 ? 0xF2FFFFFF : 0x80FFFFFF, place >= 0 ? INK : 0x801C1C1E, f));
-                rowValue.setColor(off ? blend(0x59FFFFFF, 0x591C1C1E, f) : blend(0xB3FFFFFF, 0xB31C1C1E, f));
+                rowLabel.setColor(off ? blend(appearance.foreground(0x73FFFFFF), 0x731C1C1E, f)
+                        : blend(appearance.foreground(place >= 0 ? 0xF2FFFFFF : 0x80FFFFFF),
+                                place >= 0 ? INK : 0x801C1C1E, f));
+                rowValue.setColor(off ? blend(appearance.foreground(0x59FFFFFF), 0x591C1C1E, f) : blend(appearance.foreground(0xB3FFFFFF), 0xB31C1C1E, f));
                 float base = rowRect.centerY() + Ui.halfCap(rowLabel);
                 c.drawText(TextUtils.ellipsize(app[1], new TextPaint(rowLabel), 520 * k, TextUtils.TruncateAt.END).toString(), rowRect.left + 30 * k, base, rowLabel);
                 float right = rowRect.right - 30 * k;
                 if (place >= 0 && !off) {
                     // On the shelf: a check, as in the pickers, after its place.
                     float cw = Symbols.width(getContext(), "check", 26 * k);
-                    Symbols.draw(getContext(), c, "check", right - cw / 2, rowRect.centerY(), 26 * k, blend(0xFFFFFFFF, INK, f));
+                    Symbols.draw(getContext(), c, "check", right - cw / 2, rowRect.centerY(), 26 * k, blend(appearance.foreground(0xFFFFFFFF), INK, f));
                     right -= cw + 16 * k;
                 }
                 c.drawText(off ? Ui.tr("Unavailable") : place >= 0 ? "#" + (place + 1) : Ui.tr("shelf|Off"), right, base, rowValue);
             }
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             float hy = (LIST_TOP + 20 + rows * (LIST_ROW_H + LIST_ROW_GAP) + 36) * k;
             if (!editingTop && HomeApps.lowRam(getContext())) {
                 c.drawText(Ui.tr("This TV has little memory, so the shelf holds fewer apps."), LIST_X * k + 30 * k, hy + 38 * k, hint);
@@ -2514,6 +2512,9 @@ public class SettingsActivity extends Activity {
                     pickLabels.add(code.equals("auto") ? Ui.tr("Automatic") : Ui.languageName(code));
                 }
                 pickCurrent = java.util.Arrays.asList(choices).indexOf(Prefs.language());
+            } else if (which == PICK_COLOR) {
+                for (AppearanceColor color : APPEARANCE_COLORS) pickLabels.add(color.label());
+                pickCurrent = appearance.ordinal();
             } else if (which <= PICK_SLEEP) {
                 pickCurrent = -1;
                 for (int i = 0; i < choices.size(); i++) {
@@ -2533,9 +2534,10 @@ public class SettingsActivity extends Activity {
 
         /** A long list (the apps): nine rows at a time, the one in use checked. */
         private void drawPicker(Canvas c) {
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             String title = pickFor == PICK_CITY ? Ui.tr("City")
                     : pickFor == PICK_LANGUAGE ? Ui.tr("Language")
+                    : pickFor == PICK_COLOR ? Ui.tr("Accent color")
                     : pickFor == PICK_SLEEP ? Ui.tr("Sleep Timer") : pickFor == PICK_PLACE ? Ui.tr("Position")
                     : keyLabels()[pickFor - 1];
             c.drawText(title, LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
@@ -2546,17 +2548,31 @@ public class SettingsActivity extends Activity {
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + LIST_ROW_H * k);
                 float f = drawRowBackground(c, i);
                 boolean off = unavailable(i) != null;
-                rowLabel.setColor(off ? blend(0x73FFFFFF, 0x731C1C1E, f) : blend(0xF2FFFFFF, INK, f));
-                c.drawText(pickLabels.get(at), rowRect.left + 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
+                rowLabel.setColor(off ? blend(appearance.foreground(0x73FFFFFF), 0x731C1C1E, f) : blend(appearance.foreground(0xF2FFFFFF), INK, f));
+                float labelX = rowRect.left + 30 * k;
+                if (pickFor == PICK_COLOR) {
+                    shellPaint.setStyle(Paint.Style.FILL);
+                    shellPaint.setColor(APPEARANCE_COLORS[at].lightSurface() ? APPEARANCE_COLORS[at].surface : APPEARANCE_COLORS[at].glass);
+                    c.drawCircle(labelX + 12 * k, rowRect.centerY(), 12 * k, shellPaint);
+                    if (APPEARANCE_COLORS[at].lightSurface()) {
+                        shellPaint.setStyle(Paint.Style.STROKE);
+                        shellPaint.setStrokeWidth(1.5f * k);
+                        shellPaint.setColor(APPEARANCE_COLORS[at].detail);
+                        c.drawCircle(labelX + 12 * k, rowRect.centerY(), 12 * k, shellPaint);
+                        shellPaint.setStyle(Paint.Style.FILL);
+                    }
+                    labelX += 42 * k;
+                }
+                c.drawText(pickLabels.get(at), labelX, rowRect.centerY() + Ui.halfCap(rowLabel), rowLabel);
                 if (off) {
-                    rowValue.setColor(blend(0x59FFFFFF, 0x591C1C1E, f));
+                    rowValue.setColor(blend(appearance.foreground(0x59FFFFFF), 0x591C1C1E, f));
                     c.drawText(Ui.tr("Unavailable"), rowRect.right - 30 * k, rowRect.centerY() + Ui.halfCap(rowLabel), rowValue);
                 } else if (at == pickCurrent) {
                     float cw = Symbols.width(getContext(), "check", 26 * k);
-                    Symbols.draw(getContext(), c, "check", rowRect.right - 30 * k - cw / 2, rowRect.centerY(), 26 * k, blend(0xFFFFFFFF, INK, f));
+                    Symbols.draw(getContext(), c, "check", rowRect.right - 30 * k - cw / 2, rowRect.centerY(), 26 * k, blend(appearance.foreground(0xFFFFFFFF), INK, f));
                 }
             }
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             float hy = (LIST_TOP + 20 + rows * (LIST_ROW_H + LIST_ROW_GAP) + 36) * k;
             c.drawText((pickScroll + focus + 1) + " / " + pickLabels.size() + "  ·  " + Ui.tr("OK picks, Back cancels."),
                     LIST_X * k + 30 * k, hy, hint);
@@ -2577,21 +2593,21 @@ public class SettingsActivity extends Activity {
 
         /** Picks from: one row per streaming service on the TV, On or Off. */
         private void drawServices(Canvas c) {
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(Ui.tr("Picks from"), LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
             int rows = Math.min(PICK_VISIBLE, services.size());
             for (int i = 0; i < rows; i++) {
                 float y = (LIST_TOP + 20 + i * (LIST_ROW_H + LIST_ROW_GAP)) * k;
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + LIST_ROW_H * k);
                 float f = drawRowBackground(c, i);
-                rowLabel.setColor(blend(0xF2FFFFFF, INK, f));
-                rowValue.setColor(blend(0xB3FFFFFF, 0xB31C1C1E, f));
+                rowLabel.setColor(blend(appearance.foreground(0xF2FFFFFF), INK, f));
+                rowValue.setColor(blend(appearance.foreground(0xB3FFFFFF), 0xB31C1C1E, f));
                 float base = rowRect.centerY() + Ui.halfCap(rowLabel);
                 String[] service = services.get(pickScroll + i);   // the list scrolls past 9 services, like the pickers
                 c.drawText(service[1], rowRect.left + 30 * k, base, rowLabel);
                 c.drawText(onOff(!Prefs.serviceOff(service[0])), rowRect.right - 30 * k, base, rowValue);
             }
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             float hy = (LIST_TOP + 20 + rows * (LIST_ROW_H + LIST_ROW_GAP) + 36) * k;
             c.drawText(services.isEmpty() ? Ui.tr("No streaming apps on this TV.")
                     : Ui.tr("Titles from a service that is off are left out of the picks."),
@@ -2602,7 +2618,7 @@ public class SettingsActivity extends Activity {
             boolean keys = screen == REMOTE_KEYS;
             String[] labels = listLabels();
             String[] values = listValues();
-            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, 0xFFFFFFFF);
+            Paint heading = Ui.text(Ui.displaySemibold, 34 * k, appearance.foreground(0xFFFFFFFF));
             c.drawText(keys ? Ui.tr("Remote Buttons") : screen == POWER ? Ui.tr("Sleep Timer") : screen == PICKS ? Ui.tr("Picks") : Ui.tr("Home Settings"),
                     LIST_X * k + 30 * k, (LIST_TOP - 24) * k, heading);
             float pitch = LIST_ROW_H + LIST_ROW_GAP;
@@ -2611,12 +2627,12 @@ public class SettingsActivity extends Activity {
                 float y = (LIST_TOP + 20 + i * pitch) * k;
                 rowRect.set(LIST_X * k, y, LIST_R * k, y + LIST_ROW_H * k);
                 float f = drawRowBackground(c, i);
-                rowLabel.setColor(blend(0xF2FFFFFF, INK, f));
+                rowLabel.setColor(blend(appearance.foreground(0xF2FFFFFF), INK, f));
                 boolean locked = unavailable(i) != null, watchOff = !keys && from + i == WATCH_ROW && watchLocked();
                 if (locked) values[from + i] = Ui.tr("Unavailable");
-                rowValue.setColor(blend(locked ? 0x59FFFFFF : 0xB3FFFFFF, locked ? 0x591C1C1E : 0xB31C1C1E, f));
-                if (watchOff) rowValue.setColor(blend(0x59FFFFFF, 0x591C1C1E, f));
-                if (locked || watchOff) rowLabel.setColor(blend(0x73FFFFFF, 0x731C1C1E, f));
+                rowValue.setColor(blend(appearance.foreground(locked ? 0x59FFFFFF : 0xB3FFFFFF), locked ? 0x591C1C1E : 0xB31C1C1E, f));
+                if (watchOff) rowValue.setColor(blend(appearance.foreground(0x59FFFFFF), 0x591C1C1E, f));
+                if (locked || watchOff) rowLabel.setColor(blend(appearance.foreground(0x73FFFFFF), 0x731C1C1E, f));
                 float base = rowRect.centerY() + Ui.halfCap(rowLabel);
                 c.drawText(labels[from + i], rowRect.left + 30 * k, base, rowLabel);
                 float right = rowRect.right - 30 * k;
@@ -2631,7 +2647,7 @@ public class SettingsActivity extends Activity {
                 c.drawText(TextUtils.ellipsize(values[from + i], rowValueFit, room, TextUtils.TruncateAt.END).toString(),
                         right, base, rowValue);
             }
-            Paint hint = Ui.text(Ui.regular, 23 * k, 0x8CFFFFFF);
+            Paint hint = Ui.text(Ui.regular, 23 * k, appearance.foreground(0x8CFFFFFF));
             float hy = (LIST_TOP + 20 + rows * pitch + 36) * k;
             // A list longer than the screen says where we are in it, as the app picker does. Photos say where they come
             // from; on the Sleep Timer screen, the timer and Position open a list on OK.
@@ -2692,7 +2708,8 @@ public class SettingsActivity extends Activity {
                 return;
             }
             if (screen == SPEED_TEST) {
-                startSpeedTest();
+                if (focus == 0) startSpeedTest();
+                else leaveSpeedTest();
                 return;
             }
             else if (screen == THUMB_PICKER) { selectThumbnail(); }
@@ -2716,6 +2733,13 @@ public class SettingsActivity extends Activity {
                 HomeData.get(c).settingsChanged();
                 screen = HOME_SETTINGS;
                 focusSettingRow(CITY_ROW);
+            } else if (screen == PICKER && pickFor == PICK_COLOR) {
+                appearance = APPEARANCE_COLORS[pickScroll + focus];
+                Prefs.setAppearanceColor(appearance);
+                onSizeChanged(w, h, w, h);
+                SleepOverlay.update(c);
+                screen = HOME_SETTINGS;
+                focusSettingRow(COLOR_ROW);
             } else if (screen == PICKER && pickFor <= PICK_SLEEP) {
                 pickPower();
             } else if (screen == PICKER && pickFor == PICK_LANGUAGE) {
@@ -2772,6 +2796,8 @@ public class SettingsActivity extends Activity {
             } else if (screen == HOME_SETTINGS && homeSettingRow() == WATCH_ROW) {
                 if (watchLocked()) return;
                 openWatchApps();
+            } else if (screen == HOME_SETTINGS && homeSettingRow() == COLOR_ROW) {
+                openPicker(PICK_COLOR);
             } else if (screen == HOME_SETTINGS && Config.CUSTOM_SKIN
                     && (homeSettingRow() == WALLPAPER_ROW || homeSettingRow() == SAVER_BACKGROUND_ROW)) {
                 openThumbnailPicker(homeSettingRow() == SAVER_BACKGROUND_ROW);
@@ -2874,12 +2900,45 @@ public class SettingsActivity extends Activity {
                     : new String[] {"Sunset landscape", "Green forest mountains", "Snowy mountains", "Beach", "Weather and time", "Photos", "Rotate landscapes"};
         }
 
+        private String thumbnailCurrent() {
+            return thumbnailForSaver ? Prefs.saverBackground() : Prefs.wallpaperMode();
+        }
+
+        private String thumbnailLabel(int at) {
+            String label = Ui.tr(thumbnailLabels(thumbnailForSaver)[at]);
+            return "rotate".equals(thumbnailModes(thumbnailForSaver)[at])
+                    ? label + " · " + rotationIntervalLabel(Prefs.wallpaperRotationMinutes()) : label;
+        }
+
+        private void loadPersonalWallpaperThumb() {
+            clearPersonalWallpaperThumb();
+            List<File> files = Photos.files(getContext());
+            if (files.isEmpty()) return;
+            File photo = files.get(0);
+            String selected = Prefs.selectedPhoto();
+            for (File file : files) {
+                if (file.getName().equals(selected)) { photo = file; break; }
+            }
+            photoLoader.load(Collections.singletonList(photo), (index, bitmap) -> {
+                personalWallpaperThumb = bitmap;
+                invalidate();
+            });
+        }
+
+        private void clearPersonalWallpaperThumb() {
+            photoLoader.cancel();
+            personalWallpaperThumb = null;
+        }
+
         private void openThumbnailPicker(boolean saver) {
             thumbnailForSaver = saver;
             screen = THUMB_PICKER;
-            focus = 0;
+            int current = Math.max(0, java.util.Arrays.asList(thumbnailModes(saver)).indexOf(thumbnailCurrent()));
+            thumbnailScroll = Math.max(0, current / PHOTO_COLUMNS - PHOTO_ROWS + 1) * PHOTO_COLUMNS;
+            focus = current - thumbnailScroll;
             pickScroll = 0;
             loadWallpaperThumbs();
+            loadPersonalWallpaperThumb();
             spoken.focusMoved();
             invalidate();
         }
@@ -2900,24 +2959,21 @@ public class SettingsActivity extends Activity {
             thumbShade = new Paint(Paint.ANTI_ALIAS_FLAG);
         }
 
-        private void moveThumbnail(int dir) {
+        private void moveThumbnail(int dx, int dy) {
             int count = thumbnailModes(thumbnailForSaver).length;
-            int col = focus % 3, row = focus / 3;
-            int next = focus;
-            if (dir > 0) next = col < 2 && focus + 1 < count ? focus + 1 : Math.min(count - 1, focus + 3);
-            else next = col > 0 ? focus - 1 : Math.max(0, focus - 3);
-            focus = next;
+            int current = thumbnailScroll + focus;
+            int next = GridFocus.move(current, count, PHOTO_COLUMNS, dx, dy);
+            if (next < thumbnailScroll) thumbnailScroll -= PHOTO_COLUMNS;
+            if (next >= thumbnailScroll + photoThumbs.length) thumbnailScroll += PHOTO_COLUMNS;
+            focus = next - thumbnailScroll;
         }
 
         private void moveMainGrid(int dx, int dy) {
-            int row = focus / 3, col = focus % 3;
-            if (dx != 0) col = Math.max(0, Math.min(2, col + dx));
-            if (dy != 0) row = Math.max(0, Math.min(2, row + dy));
-            focus = row * 3 + col;
+            focus = GridFocus.move(focus, rowCount(), 3, dx, dy);
         }
 
         private void selectThumbnail() {
-            String selected = thumbnailModes(thumbnailForSaver)[focus];
+            String selected = thumbnailModes(thumbnailForSaver)[thumbnailScroll + focus];
             if ("photos".equals(selected)) {
                 openPhotoPicker(thumbnailForSaver);
                 return;
@@ -2927,6 +2983,7 @@ public class SettingsActivity extends Activity {
                 Prefs.setWallpaperMode(selected);
                 HomeData.get(getContext()).settingsChanged();
             }
+            clearPersonalWallpaperThumb();
             settingsRowCache = null;
             screen = HOME_SETTINGS;
             focusSettingRow(thumbnailForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
@@ -2936,38 +2993,21 @@ public class SettingsActivity extends Activity {
         private void drawThumbnailPicker(Canvas c) {
             boolean saver = thumbnailForSaver;
             c.drawText(saver ? Ui.tr("Screensaver background") : Ui.tr("Home screen background"),
-                    LIST_X * k + 30 * k, (LIST_TOP - 26) * k, keyHeading);
-            String[] modes = thumbnailModes(saver), rawLabels = thumbnailLabels(saver), labels = new String[rawLabels.length];
-            for (int i = 0; i < labels.length; i++) {
-                labels[i] = Ui.tr(rawLabels[i]);
-                if ("rotate".equals(modes[i])) labels[i] += " · " + rotationIntervalLabel(Prefs.wallpaperRotationMinutes());
+                    PHOTO_CARD_X * k, 138 * k, keyHeading);
+            String[] modes = thumbnailModes(saver);
+            String current = thumbnailCurrent();
+            int visible = rowCount();
+            TextPaint label = new TextPaint(Ui.text(Ui.medium, 24 * k, appearance.foreground(0xFFF2F6FC)));
+            for (int i = 0; i < visible; i++) {
+                int at = thumbnailScroll + i;
+                String mode = modes[at];
+                boolean photos = "photos".equals(mode);
+                Bitmap bitmap = at < wallpaperThumbs.length ? wallpaperThumbs[at]
+                        : photos ? personalWallpaperThumb : null;
+                drawBackgroundCard(c, i, bitmap, photos ? "apps" : "sparkles", thumbnailLabel(at), current.equals(mode), label);
             }
-            String current = saver ? Prefs.saverBackground() : Prefs.wallpaperMode();
-            float gap = 22 * k, cardW = 258 * k, cardH = 180 * k;
-            float startX = LIST_X * k + 20 * k, startY = LIST_TOP * k + 8 * k;
-            Paint label = Ui.text(Ui.medium, 22 * k, 0xE6FFFFFF);
-            for (int i = 0; i < labels.length; i++) {
-                int col = i % 3, row = i / 3;
-                float x = startX + col * (cardW + gap), y = startY + row * (cardH + 26 * k);
-                RectF card = new RectF(x, y, x + cardW, y + cardH);
-                float f = i == focus ? 1f : 0f;
-                thumbShade.setColor(f > 0 ? 0xFF29334E : 0xCC14213A);
-                c.drawRoundRect(card, 22 * k, 22 * k, thumbShade);
-                if (i < 5 && wallpaperThumbs != null && wallpaperThumbs[i] != null) {
-                    tmp.set(card.left + 6 * k, card.top + 6 * k, card.right - 6 * k, card.top + 6 * k + 112 * k);
-                    c.save(); c.clipRect(tmp); c.drawBitmap(wallpaperThumbs[i], null, tmp, thumbPaint); c.restore();
-                    thumbShade.setColor(0x66000000); c.drawRoundRect(new RectF(tmp.left, tmp.bottom - 30 * k, tmp.right, tmp.bottom), 0, 0, thumbShade);
-                } else {
-                    Symbols.draw(getContext(), c, "photos".equals(modes[i]) ? "apps" : "sparkles",
-                            card.centerX(), card.top + 78 * k, 46 * k, 0xD9FFFFFF);
-                }
-                label.setTextAlign(Paint.Align.CENTER);
-                c.drawText(TextUtils.ellipsize(labels[i], new TextPaint(label), cardW - 16 * k, TextUtils.TruncateAt.END).toString(), card.centerX(), card.bottom - 24 * k, label);
-                boolean picked = current.equals(modes[i]);
-                if (picked) { Symbols.draw(getContext(), c, "check", card.right - 24 * k, card.top + 24 * k, 22 * k, 0xFFFFFFFF); }
-                if (f > 0) { thumbShade.setStyle(Paint.Style.STROKE); thumbShade.setStrokeWidth(3 * k); thumbShade.setColor(0xE6B7D7FF); c.drawRoundRect(card, 22 * k, 22 * k, thumbShade); thumbShade.setStyle(Paint.Style.FILL); }
-            }
-            c.drawText(Ui.tr("Choose with the arrows; OK saves. Back returns."), startX, (startY + 3 * (cardH + 26 * k) + 6 * k), hintPaint());
+            drawBackgroundPickerFooter(c, thumbnailScroll, visible, modes.length,
+                    Ui.tr("Choose with the arrows; OK saves. Back returns."));
         }
 
         private void openPhotoPicker(boolean saver) {
@@ -2981,34 +3021,41 @@ public class SettingsActivity extends Activity {
             }
             screen = PHOTO_PICKER;
             photoScroll = focus = 0;
-            photoThumbStart = -1;
             loadPhotoThumbnails();
             spoken.focusMoved();
             invalidate();
         }
 
+        private void movePhoto(int dx, int dy) {
+            int current = photoScroll + focus;
+            int next = GridFocus.move(current, photoFiles.size(), PHOTO_COLUMNS, dx, dy);
+            if (next < photoScroll || next >= photoScroll + photoThumbs.length) {
+                photoScroll += next < photoScroll ? -PHOTO_COLUMNS : PHOTO_COLUMNS;
+                loadPhotoThumbnails();
+            }
+            focus = next - photoScroll;
+        }
+
         private void loadPhotoThumbnails() {
-            if (photoThumbStart == photoScroll) return;
             clearPhotoThumbnails();
             if (thumbPaint == null) thumbPaint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
             if (thumbShade == null) thumbShade = new Paint(Paint.ANTI_ALIAS_FLAG);
-            for (int i = 0; i < photoThumbs.length; i++) {
-                int at = photoScroll + i;
-                if (at >= photoFiles.size()) break;
-                try {
-                    byte[] bytes = Photos.thumbnail(photoFiles.get(at));
-                    photoThumbs[i] = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
-                } catch (Exception e) { AppLog.w("settings photo thumbnail: " + e.getMessage()); }
-            }
-            photoThumbStart = photoScroll;
+            int end = Math.min(photoFiles.size(), photoScroll + photoThumbs.length);
+            List<File> page = new ArrayList<>(photoFiles.subList(photoScroll, end));
+            photoLoader.load(page, (index, bitmap) -> {
+                photoThumbs[index] = bitmap;
+                invalidate();
+            });
         }
 
         private void clearPhotoThumbnails() {
-            for (int i = 0; i < photoThumbs.length; i++) {
-                if (photoThumbs[i] != null && !photoThumbs[i].isRecycled()) photoThumbs[i].recycle();
-                photoThumbs[i] = null;
-            }
-            photoThumbStart = -1;
+            photoLoader.cancel();
+            java.util.Arrays.fill(photoThumbs, null);
+        }
+
+        @Override protected void onDetachedFromWindow() {
+            super.onDetachedFromWindow();
+            photoLoader.cancel();
         }
 
         private void selectPhoto() {
@@ -3022,6 +3069,7 @@ public class SettingsActivity extends Activity {
                 HomeData.get(getContext()).settingsChanged();
             }
             clearPhotoThumbnails();
+            clearPersonalWallpaperThumb();
             photoFiles = Collections.emptyList();
             screen = HOME_SETTINGS;
             focusSettingRow(photoPickerForSaver ? SAVER_BACKGROUND_ROW : WALLPAPER_ROW);
@@ -3031,45 +3079,77 @@ public class SettingsActivity extends Activity {
         private void drawPhotoPicker(Canvas c) {
             boolean saver = photoPickerForSaver;
             c.drawText(saver ? Ui.tr("Screensaver photos") : Ui.tr("Home background photos"),
-                    LIST_X * k + 30 * k, (LIST_TOP - 26) * k, keyHeading);
-            if (photoThumbStart != photoScroll) loadPhotoThumbnails();
-            float cardW = 258 * k, cardH = 180 * k, gapX = 22 * k, gapY = 26 * k;
-            float startX = LIST_X * k + 20 * k, startY = LIST_TOP * k + 8 * k;
-            Paint label = Ui.text(Ui.medium, 22 * k, 0xE6FFFFFF);
-            for (int i = 0; i < rowCount(); i++) {
-                int at = photoScroll + i, col = i % 3, row = i / 3;
-                float x = startX + col * (cardW + gapX), y = startY + row * (cardH + gapY);
-                RectF card = new RectF(x, y, x + cardW, y + cardH);
-                float f = i == focus ? 1f : 0f;
-                thumbShade.setColor(f > 0 ? 0xFF29334E : 0xCC14213A);
-                c.drawRoundRect(card, 22 * k, 22 * k, thumbShade);
-                RectF photo = new RectF(card.left + 6 * k, card.top + 6 * k, card.right - 6 * k, card.top + 118 * k);
-                Bitmap bitmap = photoThumbs[i];
-                if (bitmap != null && !bitmap.isRecycled()) {
-                    c.save();
-                    c.clipRect(photo);
-                    c.drawBitmap(bitmap, null, photo, thumbPaint);
-                    c.restore();
-                    thumbShade.setColor(0x55000000);
-                    c.drawRoundRect(new RectF(photo.left, photo.bottom - 28 * k, photo.right, photo.bottom), 0, 0, thumbShade);
-                } else {
-                    Symbols.draw(getContext(), c, "apps", card.centerX(), photo.centerY(), 42 * k, 0xD9FFFFFF);
-                }
-                label.setTextAlign(Paint.Align.CENTER);
-                String name = Ui.trf("Photo {n}", "n", at + 1);
-                c.drawText(name, card.centerX(), card.bottom - 24 * k, label);
-                if (photoFiles.get(at).getName().equals(Prefs.selectedPhoto()))
-                    Symbols.draw(getContext(), c, "check", card.right - 24 * k, card.top + 24 * k, 22 * k, 0xFFFFFFFF);
-                if (f > 0) {
-                    thumbShade.setStyle(Paint.Style.STROKE); thumbShade.setStrokeWidth(3 * k); thumbShade.setColor(0xE6B7D7FF);
-                    c.drawRoundRect(card, 22 * k, 22 * k, thumbShade); thumbShade.setStyle(Paint.Style.FILL);
-                }
+                    PHOTO_CARD_X * k, 138 * k, keyHeading);
+            TextPaint label = new TextPaint(Ui.text(Ui.medium, 24 * k, appearance.foreground(0xFFF2F6FC)));
+            int visible = rowCount();
+            String selected = Prefs.selectedPhoto();
+            for (int i = 0; i < visible; i++) {
+                int at = photoScroll + i;
+                drawBackgroundCard(c, i, photoThumbs[i], "apps", Ui.trf("Photo {n}", "n", at + 1),
+                        photoFiles.get(at).getName().equals(selected), label);
             }
-            c.drawText(Ui.tr("Choose a photo with the arrows; OK selects it. Back returns."),
-                    startX, (startY + 3 * (cardH + gapY) + 6 * k), hintPaint());
+            drawBackgroundPickerFooter(c, photoScroll, visible, photoFiles.size(),
+                    Ui.tr("Choose a photo with the arrows; OK selects it. Back returns."));
         }
 
-        private Paint hintPaint() { return Ui.text(Ui.regular, 23 * k, 0x99FFFFFF); }
+        private void drawBackgroundCard(Canvas c, int i, Bitmap bitmap, String symbol, String name,
+                                        boolean selected, TextPaint label) {
+            RectF card = rowBox(i);
+            boolean focused = i == focus;
+            thumbShade.setColor(focused ? appearance.tint(0xFF253D57, appearance.glass)
+                    : appearance.tint(0xFF15263A, blend(appearance.surface, appearance.glass, 0.26f)));
+            c.drawRoundRect(card, 18 * k, 18 * k, thumbShade);
+            float inset = PHOTO_INSET * k;
+            tmp.set(card.left + inset, card.top + inset, card.right - inset, card.top + inset + PHOTO_IMAGE_H * k);
+            if (bitmap != null && !bitmap.isRecycled()) {
+                photoClip.rewind();
+                photoClip.addRoundRect(tmp, 13.5f * k, 13.5f * k, Path.Direction.CW);
+                int saved = c.save();
+                c.clipPath(photoClip);
+                c.drawBitmap(bitmap, null, tmp, thumbPaint);
+                c.restoreToCount(saved);
+            } else {
+                Symbols.draw(getContext(), c, symbol, card.centerX(), tmp.centerY(), 58 * k,
+                        appearance.lightSurface() ? appearance.detail : appearance.tint(0xD9FFFFFF, appearance.focus));
+            }
+            label.setTextAlign(Paint.Align.CENTER);
+            label.setTypeface(focused ? Ui.semibold : Ui.medium);
+            c.drawText(TextUtils.ellipsize(name, label, card.width() - 24 * k, TextUtils.TruncateAt.END).toString(),
+                    card.centerX(), card.bottom - 18 * k, label);
+            if (selected) {
+                float badgeX = card.right - 38 * k, badgeY = card.top + 36 * k;
+                thumbShade.setColor(appearance.tint(0xFF102438, appearance.lightSurface() ? appearance.focus : appearance.surface));
+                c.drawCircle(badgeX, badgeY, 21 * k, thumbShade);
+                Symbols.draw(getContext(), c, "check", badgeX, badgeY, 24 * k, 0xFFFFFFFF);
+            }
+            if (focused) {
+                thumbShade.setStyle(Paint.Style.STROKE);
+                thumbShade.setStrokeWidth(4.5f * k);
+                thumbShade.setColor(appearance.focus);
+                c.drawRoundRect(card, 18 * k, 18 * k, thumbShade);
+                thumbShade.setStyle(Paint.Style.FILL);
+            }
+        }
+
+        private void drawBackgroundPickerFooter(Canvas c, int scroll, int visible, int total, String help) {
+            Paint footer = hintPaint();
+            float left = PHOTO_CARD_X * k, right = (PHOTO_CARD_X + PHOTO_COLUMNS * PHOTO_CARD_W
+                    + (PHOTO_COLUMNS - 1) * PHOTO_GAP) * k, baseline = h - 46 * k;
+            String range = "";
+            if (total > photoThumbs.length) {
+                int last = scroll + visible;
+                range = Ui.trf("{i} of {n}", "i", (scroll + 1) + "–" + last, "n", total);
+                if (scroll > 0) range = "↑ " + range;
+                if (last < total) range += " ↓";
+                footer.setTextAlign(Paint.Align.RIGHT);
+                c.drawText(range, right, baseline, footer);
+                footer.setTextAlign(Paint.Align.LEFT);
+            }
+            c.drawText(TextUtils.ellipsize(help, new TextPaint(footer), right - left - footer.measureText(range) - 22 * k,
+                    TextUtils.TruncateAt.END).toString(), left, baseline, footer);
+        }
+
+        private Paint hintPaint() { return Ui.text(Ui.regular, 23 * k, appearance.foreground(0x99FFFFFF)); }
 
 
     }

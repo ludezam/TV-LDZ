@@ -1,0 +1,26 @@
+name: Android TV checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Validate the Android TV app
+        run: bash tools/check.sh android
+        env:
+          TVLDZ_ANDROID_PLATFORM: '34'
+          TVLDZ_BUILD_TOOLS: '34.0.0'

@@ -427,13 +427,16 @@ final class Updates {
             return;
         }
         PackageInstaller installer = c.getPackageManager().getPackageInstaller();
+        int id = -1;
         try {
             // One at a time: a session an earlier OK left waiting (its question closed unanswered) goes.
-            for (PackageInstaller.SessionInfo s : installer.getMySessions()) installer.abandonSession(s.getSessionId());
+            for (PackageInstaller.SessionInfo s : installer.getMySessions()) {
+                if (c.getPackageName().equals(s.getAppPackageName())) installer.abandonSession(s.getSessionId());
+            }
             PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
             params.setAppPackageName(c.getPackageName());
             params.setSize(apk.length());
-            int id = installer.createSession(params);
+            id = installer.createSession(params);
             try (PackageInstaller.Session session = installer.openSession(id)) {
                 try (InputStream in = new FileInputStream(apk); OutputStream out = session.openWrite(ASSET, 0, apk.length())) {
                     byte[] buffer = new byte[16384];
@@ -448,6 +451,7 @@ final class Updates {
             }
             AppLog.w("update: installing " + version);
         } catch (Exception e) {
+            if (id >= 0) try { installer.abandonSession(id); } catch (RuntimeException ignored) {}
             AppLog.w("update install: " + e);
             set(c, FAILED, version, OTHER);
         }

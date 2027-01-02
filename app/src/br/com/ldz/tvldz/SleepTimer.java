@@ -31,8 +31,15 @@ final class SleepTimer {
     /** Minutes left, rounded up; 0 when off. A one-shot alarm is gone once it went off or the TV restarted. */
     static int minutesLeft(Context c) {
         if (alarm(c, 0, PendingIntent.FLAG_NO_CREATE) == null) return 0;
-        long left = Prefs.sleepAt() - System.currentTimeMillis();
+        long left = deadline() - SystemClock.elapsedRealtime();
         return left <= 0 ? 0 : (int) ((left + 59_999) / 60_000);
+    }
+
+    static long deadline() {
+        long elapsedAt = Prefs.sleepElapsedAt();
+        if (elapsedAt > 0) return elapsedAt;
+        // An alarm scheduled before this update still uses the old stored wall-clock expiry.
+        return SystemClock.elapsedRealtime() + Math.max(0, Prefs.sleepAt() - System.currentTimeMillis());
     }
 
     /**
@@ -122,10 +129,11 @@ final class SleepTimer {
     static void set(Context c, int minutes) {
         cancel(c);
         long from = SystemClock.uptimeMillis();
-        Prefs.setSleepAt(minutes == 0 ? 0 : System.currentTimeMillis() + minutes * 60_000L, from);
+        long delay = minutes * 60_000L;
+        long at = minutes == 0 ? 0 : SystemClock.elapsedRealtime() + delay;
+        Prefs.setSleepAt(minutes == 0 ? 0 : System.currentTimeMillis() + delay, at, from);
         if (minutes > 0) {
             AlarmManager am = c.getSystemService(AlarmManager.class);
-            long at = SystemClock.elapsedRealtime() + minutes * 60_000L;
             PendingIntent alarm = alarm(c, from, 0);
             try {
                 am.setExactAndAllowWhileIdle(AlarmManager.ELAPSED_REALTIME_WAKEUP, at, alarm);

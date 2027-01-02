@@ -32,6 +32,7 @@ public class SleepOverlay extends Service {
     private BitmapDrawable moon;
     private GradientDrawable pill;
     private long endsAt, sunrise, sunset;
+    private boolean whiteTheme;
     private String theme = "auto", language;
 
     /** Settings > Sleep Timer > Position: the top center first, then around the screen. */
@@ -58,9 +59,10 @@ public class SleepOverlay extends Service {
      */
     static void update(Context c) {
         HomeData.Weather w = HomeData.get(c).weather;
-        Intent i = new Intent(c, SleepOverlay.class).putExtra("endsAt", Prefs.sleepAt()).putExtra("place", Prefs.sleepPlace())
+        Intent i = new Intent(c, SleepOverlay.class).putExtra("endsAt", SleepTimer.deadline()).putExtra("place", Prefs.sleepPlace())
                 .putExtra("theme", Prefs.theme()).putExtra("sunrise", w.sunrise).putExtra("sunset", w.sunset)
-                .putExtra("language", Prefs.language());
+                .putExtra("language", Prefs.language())
+                .putExtra("whiteTheme", Prefs.appearanceColor().lightSurface());
         boolean wanted = Prefs.sleepShown() && SleepTimer.minutesLeft(c) > 0;
         if (wanted && Settings.canDrawOverlays(c)) {
             c.startForegroundService(i);
@@ -95,14 +97,14 @@ public class SleepOverlay extends Service {
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
-            long now = System.currentTimeMillis();
+            long now = android.os.SystemClock.elapsedRealtime();
             if (now >= endsAt) {
                 stopSelf();
                 return;
             }
             view.setText(Ui.trf("Off in {time}", "time", SleepTimer.duration((int) ((endsAt - now + 59_999) / 60_000))));
             // The home screen's glass: white with dark ink by day, smoked with light ink at night (Settings > Theme).
-            boolean night = HomeData.isNight(theme, now, sunrise, sunset);
+            boolean night = !whiteTheme && HomeData.isNight(theme, System.currentTimeMillis(), sunrise, sunset);
             int ink = night ? 0xEBFFFFFF : 0xFF1D1D1F;
             view.setTextColor(ink);
             moon.setTint(ink);
@@ -148,6 +150,7 @@ public class SleepOverlay extends Service {
             return START_NOT_STICKY;
         }
         endsAt = intent.getLongExtra("endsAt", 0);
+        whiteTheme = intent.getBooleanExtra("whiteTheme", false);
         String lang = intent.getStringExtra("language");
         if (lang != null && !lang.equals(language)) {   // a new one from the settings: this process has its own catalogue
             language = lang;

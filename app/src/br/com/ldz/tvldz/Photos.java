@@ -103,18 +103,24 @@ final class Photos {
 
     /** Small 16:9 preview for Control LDZ's local photo manager. */
     static byte[] thumbnail(File file) throws IOException {
+        Bitmap preview = thumbnail(file, 160, 90);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream(4096);
+        preview.compress(Bitmap.CompressFormat.JPEG, 55, bytes); preview.recycle();
+        return bytes.toByteArray();
+    }
+
+    static Bitmap thumbnail(File file, int width, int height) throws IOException {
         BitmapFactory.Options bounds = new BitmapFactory.Options(); bounds.inJustDecodeBounds = true;
         BitmapFactory.decodeFile(file.getPath(), bounds);
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) throw new IOException("Foto inválida");
         BitmapFactory.Options options = new BitmapFactory.Options(); options.inSampleSize = 1;
-        while (bounds.outWidth / (options.inSampleSize * 2) >= 160 && bounds.outHeight / (options.inSampleSize * 2) >= 90) options.inSampleSize *= 2;
+        while (bounds.outWidth / (options.inSampleSize * 2) >= width
+                && bounds.outHeight / (options.inSampleSize * 2) >= height) options.inSampleSize *= 2;
         Bitmap decoded = BitmapFactory.decodeFile(file.getPath(), options);
         if (decoded == null) throw new IOException("Não foi possível ler a foto");
-        Bitmap preview = Bitmap.createScaledBitmap(decoded, 160, 90, true);
+        Bitmap preview = Bitmap.createScaledBitmap(decoded, width, height, true);
         if (preview != decoded) decoded.recycle();
-        ByteArrayOutputStream bytes = new ByteArrayOutputStream(4096);
-        preview.compress(Bitmap.CompressFormat.JPEG, 55, bytes); preview.recycle();
-        return bytes.toByteArray();
+        return preview;
     }
 
     /** Deletes exactly one imported photo and invalidates the cached home background. */
